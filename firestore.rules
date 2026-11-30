@@ -20,6 +20,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /naverDrafts/{draftId} {
+      allow read, write: if isAdmin();
+    }
+
     match /posts/{postId} {
       allow read: if true;
       allow create: if isAdmin() && validPost(request.resource.data);

@@ -1061,7 +1061,7 @@ function fillLegalFieldsFromTable(table) {
 }
 
 function stripLegalRows(table) { return normalizePropertyTable(table).filter(row => !legalManagedLabels.has((row[0]||"").trim())); }
-function requiredValue(fd,name,label){ if(!(fd.get(name)||"").trim()) return `${label}을(를) 입력해 주세요.`; return ""; }
+function requiredValue(fd,name,label){ if(!String(fd.get(name)||"").trim() || /^(미확인|확인 필요|확인필요|미정|문의|정보 없음|-)$/ .test(String(fd.get(name)||"").trim())) return `${label}을(를) 입력해 주세요.`; return ""; }
 function validateSquareMeters(value,label="면적") {
   const text=String(value||"").trim();
   if(!text) return `${label}을(를) 입력해 주세요.`;
@@ -1106,7 +1106,9 @@ function validateLegalAd(fd) {
   const names=group==="residential"?
     [["buildingUse","건축물 용도"],["totalFloors","총 층수"],["currentFloor","해당 층"],["approvalDate","사용승인일 등"],["roomCount","방 수"],["bathroomCount","욕실 수"],["moveInDate","입주 가능일"],["parking","주차대수"],["managementFee","관리비"],["direction","방향"],["directionBasis","방향 기준"]]:
     [["nonresBuildingUse","건축물 용도"],["nonresTotalFloors","총 층수"],["nonresCurrentFloor","해당 층"],["nonresApprovalDate","사용승인일 등"],["nonresBathroomCount","욕실 수"],["nonresMoveInDate","입주 가능일"],["nonresParking","주차대수"],["nonresDirection","방향"],["nonresDirectionBasis","방향 기준"]];
-  for(const x of names){err=requiredValue(fd,...x);if(err)return err;} return "";
+  for(const x of names){err=requiredValue(fd,...x);if(err)return err;}
+  if(group==="residential" && !String(fd.get("managementFeeDetails")||"").trim() && !/^(없음|0\s*원)$/.test(String(fd.get("managementFee")||"").trim())) return "관리비 포함 항목 및 세부내역을 확인해 입력해 주세요.";
+  return "";
 }
 
 function buildLegalRows(fd) {
