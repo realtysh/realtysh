@@ -35,7 +35,9 @@
   }
   </script>
 <script src="channel-chat.js?v=20261116" defer></script>
-</head>
+<style>
+.market-tabs{display:flex;overflow-x:auto;gap:0;border-bottom:1px solid #ddd;background:#fff}.market-tabs .category-button{display:block;flex:0 0 auto;width:auto;min-height:44px;padding:12px 16px;border:0;border-radius:0;background:white;color:#222;box-shadow:none;font-size:15px}.market-tabs .is-active{color:#087a46;border-bottom:3px solid #087a46;font-weight:700}#listing-view .search-section{padding:16px 4%;margin:0;max-width:none}#listing-view .search-intro .eyebrow{display:none}#listing-view .homes-section{padding-top:12px}#listing-view .property-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.market-regions{display:flex;gap:6px;overflow:auto;padding:10px 0}.market-regions button{white-space:nowrap;padding:8px 12px;border:1px solid #ddd;background:#fff;border-radius:5px;color:#222}.market-regions button[aria-pressed=true]{border-color:#087a46;color:#087a46;background:#eef9f2}.market-contact{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:center;background:white;border-top:1px solid #ddd;padding:8px;gap:8px}.market-contact a,.market-contact button{background:#087a46;color:white;border:0;border-radius:6px;padding:12px 20px;text-decoration:none;font-weight:bold}body{padding-bottom:65px}@media(max-width:600px){.market-tabs .category-button{padding:12px 10px;font-size:14px}.market-contact a,.market-contact button{flex:1;text-align:center}}
+</style></head>
   <body>
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>
     <header class="site-header">
@@ -105,18 +107,18 @@
       </div>
 
       <div id="listing-view" hidden>
-      <section class="listing-page-heading" aria-label="매물 목록">
+      <section class="listing-page-heading" aria-label="매물 목록"><div class="market-tabs"><button type="button" class="category-button" data-filter="all" aria-pressed="false">전체</button><button type="button" class="category-button" data-filter="apartment" aria-pressed="false">아파트</button><button type="button" class="category-button" data-filter="presale" aria-pressed="false">분양권</button><button type="button" class="category-button" data-filter="house" aria-pressed="false">빌라·주택</button><button type="button" class="category-button" data-filter="commercial" aria-pressed="false">상가</button><button type="button" class="category-button" data-filter="warehouse" aria-pressed="false">공장·창고</button><button type="button" class="category-button" data-filter="land" aria-pressed="false">토지</button></div>
         <a class="listing-back-link" href="#top">← 메인으로 돌아가기</a>
       </section>
       <section class="search-section" aria-label="매물 검색">
         <div class="search-intro">
           <p class="eyebrow">A PLACE TO BEGIN</p>
-          <h2>어떤 공간을 찾으세요?</h2>
+          <h2>시흥시 매물 검색</h2>
         </div>
-        <form class="search-form" id="property-search">
+        <div class="market-regions" aria-label="지역 빠른 검색"><button type="button" data-region="" aria-pressed="true">시흥시 전체</button><button type="button" data-region="신천동" aria-pressed="false">신천동</button><button type="button" data-region="은행동" aria-pressed="false">은행동</button><button type="button" data-region="대야동" aria-pressed="false">대야동</button><button type="button" data-region="매화동" aria-pressed="false">매화동</button><button type="button" data-region="목감동" aria-pressed="false">목감동</button><button type="button" data-region="장현동" aria-pressed="false">장현동</button><button type="button" data-region="포동" aria-pressed="false">포동</button></div><form class="search-form" id="property-search">
           <label class="search-field search-keyword">
             <span>지역 또는 키워드</span>
-            <input id="search-query" type="search" placeholder="예: 성수, 한강뷰" autocomplete="off">
+            <input id="search-query" type="search" placeholder="단지명, 신천동, 은행동 등" autocomplete="off">
           </label>
           <label class="search-field">
             <span>거래 유형</span>
@@ -135,7 +137,7 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">CURATED SPACES <span class="heading-number">01</span></p>
-            <h2 id="homes-title">지금 눈여겨볼 공간</h2>
+            <h2 id="homes-title">전체 매물</h2>
             <p class="public-board-note">매물 상세 게시글에서 자세한 정보를 확인하고 댓글을 남길 수 있습니다.</p>
           </div>
           <div class="admin-actions"><button class="post-create-inline admin-only" id="naver-import-open" type="button" hidden>비공개 매물 관리</button> <button class="post-create-inline admin-only" id="post-create" type="button" hidden><span aria-hidden="true">+</span> 매물 등록</button></div>
@@ -403,5 +405,5 @@
  <p>2026-11-27 엑셀 기준 (일반 124건 + 협회 8건)입니다. 실제 등록 전 소유자 확인, 거래 가능 여부 및 법정 표시사항을 검토하세요. 이 목록은 자동 게시되지 않습니다.</p>
  <label>최신 네이버 상세 JSON (컴퓨터에서만 읽기) <input id="naver-local-file" type="file" accept=".json,application/json"></label><button type="button" id="naver-save-all">전체 매물 비공개 등록</button><p id="naver-import-summary"></p><input id="naver-import-search" placeholder="단지명·주소·매물번호 검색" style="width:100%;padding:10px;margin-bottom:12px"/>
  <div id="naver-import-list" style="max-height:55vh;overflow:auto"></div>
- </dialog></body>
+ </dialog><div class="market-contact"><a href="tel:01036641861">전화 상담</a><button type="button" id="market-inquiry">매물 접수</button></div><script>window.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('[data-region]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-region]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));document.getElementById('search-query').value=b.dataset.region;document.getElementById('property-search').requestSubmit();}));document.getElementById('market-inquiry').onclick=()=>document.getElementById('hero-open-inquiry').click();if(!location.hash)showListings('all');});</script></body>
 </html>
