@@ -103,6 +103,15 @@ function createPostCard(post) {
   const card = document.createElement("article");
   card.className = "property-card";
   card.dataset.kind = post.propertyType;
+  const priceText=String(post.price||'').split(/\/|월세|월\s/).filter(Boolean)[0]||'';
+  const priceClean=priceText.replace(/,/g,'');
+  const eok=priceClean.match(/([0-9.]+)\s*억/), man=priceClean.match(/([0-9.]+)\s*만/);
+  const tail=eok&&priceClean.slice(eok.index+eok[0].length).trim().match(/^([0-9.]+)/);
+  card.dataset.marketPrice=eok||man?String((eok?Number(eok[1])*10000:0)+(man?Number(man[1]):tail?Number(tail[1]):0)):'';
+  const areaRow=normalizePropertyTable(post.propertyTable).find(row=>String(row[0]).trim()==='면적');
+  const areaText=String(areaRow?.[1]||'');
+  const areaMatch=areaText.match(/전용\s*([0-9.]+)/)||areaText.match(/([0-9.]+)\s*(?:㎡|m²)/);
+  card.dataset.marketArea=areaMatch?areaMatch[1]:'';
   card.dataset.deal = post.dealType;
   card.dataset.search = [post.title, post.location, post.description, post.price, postTypes[post.propertyType], dealTypes[post.dealType], ...normalizePropertyTable(post.propertyTable).flat()]
     .filter(Boolean)
@@ -176,7 +185,8 @@ function updateListings() {
     const matchesQuery = card.dataset.search.includes(query);
     const matchesDeal = deal === "all" || card.dataset.deal === deal;
     const matchesKind = selectedKind === "all" || card.dataset.kind === selectedKind;
-    card.hidden = !(matchesQuery && matchesDeal && matchesKind);
+    const within=(value,minId,maxId)=>{const lo=document.getElementById(minId)?.value||'',hi=document.getElementById(maxId)?.value||'';return (!lo&&!hi)||(value!==''&&(!lo||Number(value)>=Number(lo))&&(!hi||Number(value)<=Number(hi)));};
+    card.hidden = !(matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area'));
     if (!card.hidden) visibleCount += 1;
   });
 
