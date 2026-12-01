@@ -767,6 +767,13 @@ async function deletePost(postId) {
   }
 }
 
+function clearRequestedEditUrl() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("edit")) return;
+  url.searchParams.delete("edit");
+  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+}
+postDialog.addEventListener("close", clearRequestedEditUrl);
 function handleRequestedEdit() {
   const requestedPostId = new URLSearchParams(window.location.search).get("edit");
   if (!requestedPostId || requestedEditHandled) return;
@@ -774,6 +781,7 @@ function handleRequestedEdit() {
   const post = posts.find((entry) => entry.id === requestedPostId);
   if (!post || !isAdmin) return;
   requestedEditHandled = true;
+  clearRequestedEditUrl();
   openPostForm(post);
 }
 
