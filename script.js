@@ -112,7 +112,7 @@ function createPostCard(post) {
   const areaText=String(areaRow?.[1]||'');
   const areaMatch=areaText.match(/전용\s*([0-9.]+)/)||areaText.match(/([0-9.]+)\s*(?:㎡|m²)/);
   card.dataset.marketArea=areaMatch?areaMatch[1]:'';
-  card.dataset.mapAddress = String(post.location||'').replace(/\s+\d+동\s*\d+호.*$/,'').replace(/\s+\d+호.*$/,'').trim();
+  card.dataset.mapAddress = String(post.location||'').replace(/\s*외\s*\d+\s*필지.*$/,'').replace(/\s+\d+동\s*\d+호.*$/,'').replace(/\s+\d+호.*$/,'').replace(/\s+\d+동(?:\s+\d+층)?\s*$/,'').replace(/\s+\d+층\s*$/,'').trim().replace(/^(?:경기도\s+)?시흥시\s+/,'경기도 시흥시 ');
   card.dataset.deal = post.dealType;
   card.dataset.search = [post.title, post.location, post.description, post.price, postTypes[post.propertyType], dealTypes[post.dealType], ...normalizePropertyTable(post.propertyTable).flat()]
     .filter(Boolean)
