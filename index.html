@@ -21,7 +21,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
     <script src="firebase-config.js?v=20261026-searchstats2" defer></script>
-    <script src="script.js?v=22" defer></script>
+    <script src="script.js?v=23" defer></script>
     <script src="naver-import.js?v=10" defer></script>
     <script src="notice.js?v=11" defer></script>
     <link rel="alternate" type="application/rss+xml" title="현진부동산 최신 매물 RSS" href="https://realtysh.com/rss.xml">
@@ -56,7 +56,7 @@
 #listing-view .market-layout{grid-template-columns:minmax(300px,0.85fr) minmax(0,1.5fr)}
 #market-map{height:clamp(380px,65vh,780px)!important}
 @media(max-width:760px){#listing-view .listing-page-heading,#listing-view .search-section,#listing-view .homes-section{padding:8px 10px}#listing-view .market-range{flex-basis:100%}#listing-view .market-tabs .category-button{padding:8px 12px!important}#market-map{height:55vh!important}}
-</style><style>#market-map-panel{position:sticky;top:12px}#map-road-wrap{position:absolute;inset:0;z-index:20;background:white;display:flex;flex-direction:column}#map-road-wrap[hidden],#map-selected-road[hidden],#map-clear[hidden],#private-memo-box[hidden]{display:none!important}#map-road-close{align-self:flex-end;padding:10px;background:#174b36;color:white;border:0;cursor:pointer}#map-road{flex:1;min-height:320px}#property-grid .property-card[hidden]{display:none!important}</style></head>
+</style><style>#market-map-panel{position:sticky;top:12px}#map-road-wrap{position:absolute;inset:0;z-index:20;background:white;display:flex;flex-direction:column}#map-road-wrap[hidden],#map-selected-road[hidden],#map-clear[hidden],#private-memo-box[hidden]{display:none!important}#map-road-close{align-self:flex-end;padding:10px;background:#174b36;color:white;border:0;cursor:pointer}#map-road{flex:1;min-height:320px}#property-grid .property-card[hidden]{display:none!important}</style><style>#market-region{flex:0 0 auto;align-self:center;margin:0 8px 0 auto;min-height:36px;padding:5px 10px;border:1px solid #9db9aa;border-radius:5px;background:#fff;color:#174b36;font:inherit}#listing-view .search-section{padding-top:8px;padding-bottom:8px}@media(max-width:760px){#market-region{margin-left:8px}}</style></head>
   <body>
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>
     <header class="site-header">
@@ -126,15 +126,11 @@
       </div>
 
       <div id="listing-view" hidden>
-      <section class="listing-page-heading" aria-label="매물 목록"><div class="market-tabs"><button type="button" class="category-button" data-filter="all" aria-pressed="false">전체</button><button type="button" class="category-button" data-filter="apartment" aria-pressed="false">아파트</button><button type="button" class="category-button" data-filter="presale" aria-pressed="false">분양권</button><button type="button" class="category-button" data-filter="house" aria-pressed="false">빌라·주택</button><button type="button" class="category-button" data-filter="commercial" aria-pressed="false">상가</button><button type="button" class="category-button" data-filter="warehouse" aria-pressed="false">공장·창고</button><button type="button" class="category-button" data-filter="land" aria-pressed="false">토지</button></div>
+      <section class="listing-page-heading" aria-label="매물 목록"><div class="market-tabs"><button type="button" class="category-button" data-filter="all" aria-pressed="false">전체</button><button type="button" class="category-button" data-filter="apartment" aria-pressed="false">아파트</button><button type="button" class="category-button" data-filter="presale" aria-pressed="false">분양권</button><button type="button" class="category-button" data-filter="house" aria-pressed="false">빌라·주택</button><button type="button" class="category-button" data-filter="commercial" aria-pressed="false">상가</button><button type="button" class="category-button" data-filter="warehouse" aria-pressed="false">공장·창고</button><button type="button" class="category-button" data-filter="land" aria-pressed="false">토지</button><select id="market-region" aria-label="매물 지역"><option value="">시흥시 전체</option><option value="신천동">신천동</option><option value="대야동">대야동</option><option value="은행동">은행동</option><option value="other">기타 동</option></select></div>
         <a class="listing-back-link" href="#top">← 메인으로 돌아가기</a>
       </section>
       <section class="search-section" aria-label="매물 검색">
-        <div class="search-intro">
-          <p class="eyebrow">A PLACE TO BEGIN</p>
-          <h2>시흥시 매물 검색</h2>
-        </div>
-        <div class="market-regions" aria-label="지역 빠른 검색"><button type="button" data-region="" aria-pressed="true">시흥시 전체</button><button type="button" data-region="신천동" aria-pressed="false">신천동</button><button type="button" data-region="은행동" aria-pressed="false">은행동</button><button type="button" data-region="대야동" aria-pressed="false">대야동</button><button type="button" data-region="매화동" aria-pressed="false">매화동</button><button type="button" data-region="목감동" aria-pressed="false">목감동</button><button type="button" data-region="장현동" aria-pressed="false">장현동</button><button type="button" data-region="포동" aria-pressed="false">포동</button></div><form class="search-form" id="property-search">
+        <form class="search-form" id="property-search">
           <label class="search-field search-keyword">
             <span>지역 또는 키워드</span>
             <input id="search-query" type="search" placeholder="단지명, 신천동, 은행동 등" autocomplete="off">
@@ -424,7 +420,7 @@
  <p>2026-11-27 엑셀 기준 (일반 124건 + 협회 8건)입니다. 실제 등록 전 소유자 확인, 거래 가능 여부 및 법정 표시사항을 검토하세요. 이 목록은 자동 게시되지 않습니다.</p>
  <label>최신 네이버 상세 JSON (컴퓨터에서만 읽기) <input id="naver-local-file" type="file" accept=".json,application/json"></label><button type="button" id="naver-save-all">전체 매물 비공개 등록</button><p id="naver-import-summary"></p><input id="naver-import-search" placeholder="단지명·주소·매물번호 검색" style="width:100%;padding:10px;margin-bottom:12px"/>
  <div id="naver-import-list" style="max-height:55vh;overflow:auto"></div>
- </dialog><div class="market-contact"><a href="tel:01036641861">전화 상담</a><button type="button" id="market-inquiry">매물 접수</button></div><script>window.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('[data-region]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-region]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));document.getElementById('search-query').value=b.dataset.region;document.getElementById('property-search').requestSubmit();}));document.getElementById('market-inquiry').onclick=()=>document.getElementById('hero-open-inquiry').click();if(!location.hash)showListings('all');});</script><script>
+ </dialog><div class="market-contact"><a href="tel:01036641861">전화 상담</a><button type="button" id="market-inquiry">매물 접수</button></div><script>window.addEventListener('DOMContentLoaded',()=>{document.getElementById('market-region').addEventListener('change',()=>{window.marketInfo?.close();window.selectMarketAddress('');});document.getElementById('market-inquiry').onclick=()=>document.getElementById('hero-open-inquiry').click();if(!location.hash)showListings('all');});</script><script>
 (function(){
 let map,geocoder,markers=[],seq=0,satellite=false,cadastral=false,cache=new Map(),timer;
 const el=id=>document.getElementById(id);
