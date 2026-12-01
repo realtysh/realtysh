@@ -37,7 +37,26 @@
 <script src="channel-chat.js?v=20261116" defer></script>
 <style>
 .market-tabs{display:flex;overflow-x:auto;gap:0;border-bottom:1px solid #ddd;background:#fff}.market-tabs .category-button{display:block;flex:0 0 auto;width:auto;min-height:44px;padding:12px 16px;border:0;border-radius:0;background:white;color:#222;box-shadow:none;font-size:15px}.market-tabs .is-active{color:#087a46;border-bottom:3px solid #087a46;font-weight:700}#listing-view .search-section{padding:16px 4%;margin:0;max-width:none}#listing-view .search-intro .eyebrow{display:none}#listing-view .homes-section{padding-top:12px}#listing-view .property-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.market-regions{display:flex;gap:6px;overflow:auto;padding:10px 0}.market-regions button{white-space:nowrap;padding:8px 12px;border:1px solid #ddd;background:#fff;border-radius:5px;color:#222}.market-regions button[aria-pressed=true]{border-color:#087a46;color:#087a46;background:#eef9f2}.market-contact{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:center;background:white;border-top:1px solid #ddd;padding:8px;gap:8px}.market-contact a,.market-contact button{background:#087a46;color:white;border:0;border-radius:6px;padding:12px 20px;text-decoration:none;font-weight:bold}body{padding-bottom:65px}@media(max-width:600px){.market-tabs .category-button{padding:12px 10px;font-size:14px}.market-contact a,.market-contact button{flex:1;text-align:center}}
-</style><style>.market-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}.market-layout #property-grid{grid-template-columns:1fr}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{padding:10px;border:1px solid #aaa;border-radius:5px;background:white;color:#222}#market-map-panel{position:sticky;top:12px;align-self:start;background:white;color:#222;padding:8px}#map-toggle{display:none}@media(max-width:760px){.market-layout{display:block}#market-map-panel{display:none;position:static}.market-layout.map-mode #market-map-panel{display:block}.market-layout.map-mode #property-grid{display:none}#map-toggle{display:block}}</style></head>
+</style><style>.market-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}.market-layout #property-grid{grid-template-columns:1fr}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{padding:10px;border:1px solid #aaa;border-radius:5px;background:white;color:#222}#market-map-panel{position:sticky;top:12px;align-self:start;background:white;color:#222;padding:8px}#map-toggle{display:none}@media(max-width:760px){.market-layout{display:block}#market-map-panel{display:none;position:static}.market-layout.map-mode #market-map-panel{display:block}.market-layout.map-mode #property-grid{display:none}#map-toggle{display:block}}</style><style>
+#listing-view .listing-page-heading,#listing-view .search-section,#listing-view .homes-section{width:100%;max-width:1500px;margin:0 auto;padding:10px 20px;box-sizing:border-box}
+#listing-view .market-tabs .category-button{background:#fff!important;color:#234638!important;min-height:42px!important;height:auto!important;padding:10px 18px!important;border:0!important;border-bottom:3px solid transparent!important}
+#listing-view .market-tabs .category-button.is-active,#listing-view .market-tabs .category-button[aria-pressed=true]{background:#e7f4ec!important;border-bottom-color:#087a46!important;color:#087a46!important}
+#listing-view .search-section{display:block!important}
+#listing-view .search-intro h2{font-size:20px;margin:0}
+#listing-view .search-form{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px!important;width:100%;max-width:none!important;margin:0!important}
+#listing-view .search-field{flex:0 1 180px;min-width:120px}
+#listing-view .market-range{display:flex!important;flex:1 1 420px;gap:8px!important;align-items:center}
+#listing-view .market-range label{display:flex;flex-direction:column;font-size:12px;gap:3px;flex:1;min-width:85px}
+#listing-view .market-range input{width:100%;min-width:0;padding:8px;border:1px solid #cbd5cf;border-radius:5px;box-sizing:border-box}
+#listing-view .search-submit{min-height:40px;padding:8px 18px}
+#listing-view .section-heading{margin:0!important;padding:0!important;align-items:center}
+#listing-view .section-heading h2{font-size:22px;margin:0}
+#listing-view .section-heading .eyebrow,#listing-view .public-board-note{display:none}
+#listing-view .listing-toolbar{margin:6px 0!important;padding:0!important}
+#listing-view .market-layout{grid-template-columns:minmax(300px,0.85fr) minmax(0,1.5fr)}
+#market-map{height:clamp(380px,65vh,780px)!important}
+@media(max-width:760px){#listing-view .listing-page-heading,#listing-view .search-section,#listing-view .homes-section{padding:8px 10px}#listing-view .market-range{flex-basis:100%}#listing-view .market-tabs .category-button{padding:8px 12px!important}#market-map{height:55vh!important}}
+</style></head>
   <body>
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>
     <header class="site-header">
