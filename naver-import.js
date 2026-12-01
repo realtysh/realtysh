@@ -8,7 +8,7 @@
  function convert(d){const a=d.address||{}, z=d.sizeInfo||{}, p=d.priceInfo||{}, deal={A1:'매매',B1:'전세',B2:'월세'}[d.tradeType]||'';return {id:String(d.articleNumber),name:d.articleName||'-',type:types[d.realEstateType]||'기타',address:[a.city,a.division,a.sector].filter(Boolean).join(' '),area:[z.exclusiveSpace>0&&`전용 ${z.exclusiveSpace}㎡`,z.supplySpace>0&&`공급 ${z.supplySpace}㎡`,z.landSpace>0&&`토지 ${z.landSpace}㎡`,z.floorSpace>0&&`연면적 ${z.floorSpace}㎡`].filter(Boolean).join(' / '),deal,price:deal==='매매'?money(p.dealPrice):deal==='전세'?money(p.warrantyPrice):deal==='월세'?`${money(p.warrantyPrice)} / 월 ${money(p.rentPrice)}`:'',source:'네이버',detail:d};}
  document.getElementById('naver-local-file').addEventListener('change',async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!Array.isArray(j.items))throw Error('상세 JSON 파일을 선택하세요.');rows=[...new Map(j.items.filter(d=>d.status==='EXPOSING'&&/^\d+$/.test(String(d.articleNumber))).map(d=>[String(d.articleNumber),convert(d)])).values()];exportDate='2026-11-30';render();}catch(err){summary.textContent=err.message;}});
  const drafts=()=>database.collection('naverDrafts');
- async function loadDrafts(){if(!isAdmin||!database)return;const snap=await drafts().get();rows=snap.docs.map(doc=>convert(doc.data().detail));render();}
+ async function loadDrafts(){if(!isAdmin||!database)return;const snap=await drafts().get();rows=snap.docs.filter(doc=>doc.data().detail).map(doc=>convert(doc.data().detail));render();}
  document.getElementById('naver-save-all').onclick=async()=>{if(!isAdmin||!database||!rows.length)return;if(!confirm(`${rows.length}건을 관리자 전용 검수함에 저장할까요? 공개되지 않습니다.`))return;try{const batch=database.batch();for(const x of rows)batch.set(drafts().doc(x.id),{detail:x.detail},{merge:true});await batch.commit();summary.textContent=`${rows.length}건 비공개 저장 완료`; }catch(e){summary.textContent='저장 실패: '+e.message;}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const typeOf=s=> /분양권/.test(s)?'presale':/아파트|주상복합|오피스텔/.test(s)?'apartment':/토지|임야/.test(s)?'land':/상가|점포/.test(s)?'commercial':/공장|창고/.test(s)?'warehouse':/주택|다세대|연립|빌라/.test(s)?'house':/지식산업센터/.test(s)?'warehouse':'other';
@@ -53,7 +53,7 @@
  set('unitInfo',unit);set('presaleTotalFloors',d.totalFloor??'');set('presaleRoomCount',d.roomCount??'');set('presaleBathroomCount',d.bathRoomCount??'');set('presaleDirection',dir[d.direction]||'');set('presaleDirectionBasis',d.directionStandard||'');
  if(z.landSpace>0)set('siteArea',`${z.landSpace}㎡`);if(z.floorSpace>0)set('buildingArea',`${z.floorSpace}㎡`);
  const safe=String(d.description||'').split(/\r?\n/).filter(line=>!/(?:\d\s*호(?:\s|$|[,.)])|(?:01[016789]|0\d{1,2})[- .]?\d{3,4}[- .]?\d{4}|비밀메모|소유자|임대인 연락처|매도인 연락처)/.test(line)).join('\n');
- set('description',`네이버 매물번호: ${x.id}\n${safe}`);
+ set('description',`네이버 매물번호: ${x.id}\n${safe}`);set('privateMemo',String(d.privateMemo||''));
  dialog.close();alert('확보된 정보를 입력했습니다. 주소 지번, 건축물 용도, 사용승인일, 입주일, 주차, 관리비 등 빈 항목 및 상세설명 개인정보를 확인한 후 등록하세요.');
  });
  
