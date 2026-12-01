@@ -21,7 +21,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
     <script src="firebase-config.js?v=20261026-searchstats2" defer></script>
-    <script src="script.js?v=16" defer></script>
+    <script src="script.js?v=17" defer></script>
     <script src="naver-import.js?v=8" defer></script>
     <script src="notice.js?v=11" defer></script>
     <link rel="alternate" type="application/rss+xml" title="현진부동산 최신 매물 RSS" href="https://realtysh.com/rss.xml">
@@ -129,7 +129,7 @@
               <option value="monthly">월세</option>
             </select>
           </label>
-          <button class="search-submit" type="submit"><span aria-hidden="true">⌕</span> 매물 검색</button>
+          <div class="market-range" style="display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1"><label>최소 가격(만원) <input id="market-min-price" type="number" min="0" placeholder="최소"></label><label>최대 가격(만원) <input id="market-max-price" type="number" min="0" placeholder="최대"></label><label>최소 면적(㎡) <input id="market-min-area" type="number" min="0" placeholder="최소"></label><label>최대 면적(㎡) <input id="market-max-area" type="number" min="0" placeholder="최대"></label></div><button class="search-submit" type="submit"><span aria-hidden="true">⌕</span> 매물 검색</button>
         </form>
       </section>
 
