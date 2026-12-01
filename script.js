@@ -178,6 +178,7 @@ function createPostCard(post) {
 }
 
 let selectedMapAddress="";
+window.getMarketAddress=()=>selectedMapAddress;
 window.selectMarketAddress=(address)=>{selectedMapAddress=address;document.getElementById("map-clear").hidden=!address;updateListings();};
 function updateListings() {
   const query = searchQuery.value.trim().toLocaleLowerCase("ko");
@@ -189,7 +190,9 @@ function updateListings() {
     const matchesDeal = deal === "all" || card.dataset.deal === deal;
     const matchesKind = selectedKind === "all" || card.dataset.kind === selectedKind;
     const within=(value,minId,maxId)=>{const lo=document.getElementById(minId)?.value||'',hi=document.getElementById(maxId)?.value||'';return (!lo&&!hi)||(value!==''&&(!lo||Number(value)>=Number(lo))&&(!hi||Number(value)<=Number(hi)));};
-    card.hidden = !((!selectedMapAddress || card.dataset.mapAddress===selectedMapAddress) && matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area'));
+    const matchesMarket = matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area');
+    card.dataset.mapEligible = String(matchesMarket);
+    card.hidden = !(matchesMarket && (!selectedMapAddress || card.dataset.mapAddress===selectedMapAddress));
     if (!card.hidden) visibleCount += 1;
   });
 
