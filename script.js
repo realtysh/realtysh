@@ -827,8 +827,11 @@ async function recordSearchKeyword(keyword) {
 
 searchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  await recordSearchKeyword(searchQuery?.value);
+  selectedMapAddress = "";
+  document.getElementById("map-clear").hidden = true;
+  window.marketInfo?.close();
   updateListings();
+  await recordSearchKeyword(searchQuery?.value);
   document.querySelector("#homes").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
