@@ -183,6 +183,7 @@ window.selectMarketAddress=(address)=>{selectedMapAddress=address;document.getEl
 function updateListings() {
   const query = searchQuery.value.trim().toLocaleLowerCase("ko");
   const deal = searchDeal.value;
+  const region = document.getElementById("market-region")?.value || "";
   let visibleCount = 0;
 
   [...propertyGrid.children].forEach((card) => {
@@ -190,7 +191,9 @@ function updateListings() {
     const matchesDeal = deal === "all" || card.dataset.deal === deal;
     const matchesKind = selectedKind === "all" || card.dataset.kind === selectedKind;
     const within=(value,minId,maxId)=>{const lo=document.getElementById(minId)?.value||'',hi=document.getElementById(maxId)?.value||'';return (!lo&&!hi)||(value!==''&&(!lo||Number(value)>=Number(lo))&&(!hi||Number(value)<=Number(hi)));};
-    const matchesMarket = matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area');
+    const address = card.dataset.mapAddress || "";
+    const matchesRegion = !region || (region === "other" ? !/(?:신천동|대야동|은행동)/.test(address) : address.includes(region));
+    const matchesMarket = matchesRegion && matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area');
     card.dataset.mapEligible = String(matchesMarket);
     card.hidden = !(matchesMarket && (!selectedMapAddress || card.dataset.mapAddress===selectedMapAddress));
     if (!card.hidden) visibleCount += 1;
