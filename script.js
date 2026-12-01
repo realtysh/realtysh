@@ -177,6 +177,8 @@ function createPostCard(post) {
   return card;
 }
 
+let selectedMapAddress="";
+window.selectMarketAddress=(address)=>{selectedMapAddress=address;document.getElementById("map-clear").hidden=!address;updateListings();};
 function updateListings() {
   const query = searchQuery.value.trim().toLocaleLowerCase("ko");
   const deal = searchDeal.value;
@@ -187,7 +189,7 @@ function updateListings() {
     const matchesDeal = deal === "all" || card.dataset.deal === deal;
     const matchesKind = selectedKind === "all" || card.dataset.kind === selectedKind;
     const within=(value,minId,maxId)=>{const lo=document.getElementById(minId)?.value||'',hi=document.getElementById(maxId)?.value||'';return (!lo&&!hi)||(value!==''&&(!lo||Number(value)>=Number(lo))&&(!hi||Number(value)<=Number(hi)));};
-    card.hidden = !(matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area'));
+    card.hidden = !((!selectedMapAddress || card.dataset.mapAddress===selectedMapAddress) && matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area'));
     if (!card.hidden) visibleCount += 1;
   });
 
@@ -201,6 +203,7 @@ function updateListings() {
 }
 
 function showListings(kind = selectedKind) {
+  selectedMapAddress="";document.getElementById("map-clear").hidden=true;
   selectedKind = kind;
   homeView.hidden = true;
   listingView.hidden = false;
@@ -686,6 +689,7 @@ function openPostForm(post = null) {
 
   editingPostId = post?.id || null;
   postForm.reset();
+  const memo=postForm.elements.namedItem("privateMemo");const memoStatus=document.getElementById("private-memo-status");document.getElementById("private-memo-box").hidden=false;memo.disabled=!!post;memoStatus.textContent=post?"비밀메모 불러오는 중":"관리자 전용 저장";if(post){const id=post.id;database.collection("naverDrafts").doc("postMemo_"+id).get().then(snap=>{if(isAdmin&&editingPostId===id){memo.value=snap.data()?.memo||"";memo.disabled=false;memoStatus.textContent="관리자 전용 저장";}}).catch(()=>{if(editingPostId===id)memoStatus.textContent="비밀메모 조회 실패 — 다시 열어주세요";});}
   // 신규 등록 시 현재 보고 있는 매물 카테고리를 기본값으로 지정합니다.
   // 기존 매물 수정 시에는 저장된 매물 종류가 우선합니다.
   if (!post && selectedKind !== "all" && Object.hasOwn(postTypes, selectedKind)) {
@@ -752,7 +756,7 @@ async function deletePost(postId) {
   if (!window.confirm("이 게시글을 삭제할까요? 삭제한 게시글은 복구할 수 없습니다.")) return;
 
   try {
-    await database.collection("posts").doc(postId).delete();
+    const batch=database.batch();batch.delete(database.collection("posts").doc(postId));batch.delete(database.collection("naverDrafts").doc("postMemo_"+postId));await batch.commit();
     setFirebaseStatus("게시글을 삭제했습니다.", "connected");
   } catch (error) {
     setConnectionError(error);
@@ -1177,6 +1181,7 @@ postForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  if(postForm.elements.namedItem("privateMemo").disabled){postFormStatus.textContent="비밀메모 조회가 완료되지 않았습니다.";return;}
   const formData = new FormData(postForm);
   const invalidLegalAd = validateLegalAd(formData);
   legalAdStatus.textContent = invalidLegalAd;
@@ -1249,8 +1254,11 @@ postForm.addEventListener("submit", async (event) => {
     postData.representativePhotoUrl = representativePhotoUrl;
     postData.imageUrl = representativePhotoUrl || (currentPhotoUrls.length ? "" : currentPost?.imageUrl || "");
     const timestamp = firebase.firestore.FieldValue.serverTimestamp();
+    const memoRef=database.collection("naverDrafts").doc("postMemo_"+postReference.id);
+    const memoData={memo:String(formData.get("privateMemo")||""),postId:postReference.id};
     if (wantsPinned) {
       const batch = database.batch();
+      batch.set(memoRef,memoData);
       posts.filter((item) => item.featuredPinned && item.id !== postReference.id).forEach((item) => {
         batch.update(database.collection("posts").doc(item.id), { featuredPinned: false });
       });
@@ -1262,17 +1270,10 @@ postForm.addEventListener("submit", async (event) => {
       await batch.commit();
       setFirebaseStatus(editingPostId ? "게시글을 수정했습니다." : "게시글을 등록했습니다.", "connected");
     } else if (editingPostId) {
-      await postReference.update({
-        ...postData,
-        updatedAt: timestamp
-      });
+      const batch=database.batch();batch.update(postReference,{...postData,updatedAt:timestamp});batch.set(memoRef,memoData);await batch.commit();
       setFirebaseStatus("게시글을 수정했습니다.", "connected");
     } else {
-      await postReference.set({
-        ...postData,
-        createdAt: timestamp,
-        updatedAt: timestamp
-      });
+      const batch=database.batch();batch.set(postReference,{...postData,createdAt:timestamp,updatedAt:timestamp});batch.set(memoRef,memoData);await batch.commit();
       setFirebaseStatus("게시글을 등록했습니다.", "connected");
     }
     postDialog.close();
