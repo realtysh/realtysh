@@ -173,6 +173,24 @@ function createPostCard(post) {
   deleteButton.addEventListener("click", () => deletePost(post.id));
   actions.append(editButton, deleteButton);
   card.append(actions);
+  if (isAdmin && database && post.id) {
+    const uid=auth.currentUser?.uid;
+    const allowed=()=>isAdmin && auth.currentUser?.uid===uid && card.isConnected;
+    const ref=database.collection("naverDrafts").doc("postMemo_"+post.id);
+    const panel=document.createElement("div");
+    panel.style.cssText="display:flex;align-items:center;gap:6px;padding:4px 8px;min-width:0";
+    const memo=document.createElement("textarea");
+    memo.rows=2;memo.placeholder="비밀메모: 동·호수 / 연락처 / 협의내용";
+    memo.setAttribute("aria-label","관리자 전용 비밀메모");
+    memo.style.cssText="flex:1;min-width:0;width:100%;font-size:13px;line-height:1.35;padding:4px;border:1px solid #b5c8bc;border-radius:4px;resize:vertical";
+    memo.disabled=true;
+    const save=createTextElement("button","post-edit-button","저장");
+    save.type="button";save.disabled=true;
+    panel.append(memo,save);card.append(panel);
+    ref.get().then(snap=>{if(!allowed())return;memo.value=String(snap.data()?.memo||"");memo.disabled=false;}).catch(()=>{if(allowed())memo.placeholder="메모 조회 실패 — 새로고침";});
+    memo.addEventListener("input",()=>{save.disabled=false;save.textContent="저장";});
+    save.addEventListener("click",async()=>{if(!allowed()||memo.disabled)return;save.disabled=true;memo.disabled=true;try{await ref.set({memo:memo.value,postId:post.id},{merge:true});if(allowed())save.textContent="완료";}catch(e){if(allowed()){save.textContent="재시도";save.disabled=false;}}finally{if(allowed())memo.disabled=false;}});
+  }
 
   return card;
 }
