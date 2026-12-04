@@ -45,7 +45,7 @@ let statsSearches = document.querySelector("#stats-searches");
 const postTypes = {
   all: "전체",
   apartment: "아파트",
-  house: "단독주택",
+  house: "빌라·주택",
   commercial: "상가",
   warehouse: "공장/창고",
   presale: "분양권",
@@ -1158,6 +1158,25 @@ function validateLegalAd(fd) {
     [["buildingUse","건축물 용도"],["totalFloors","총 층수"],["currentFloor","해당 층"],["approvalDate","사용승인일 등"],["roomCount","방 수"],["bathroomCount","욕실 수"],["moveInDate","입주 가능일"],["parking","주차대수"],["managementFee","관리비"],["direction","방향"],["directionBasis","방향 기준"]]:
     [["nonresBuildingUse","건축물 용도"],["nonresTotalFloors","총 층수"],["nonresCurrentFloor","해당 층"],["nonresApprovalDate","사용승인일 등"],["nonresBathroomCount","욕실 수"],["nonresMoveInDate","입주 가능일"],["nonresParking","주차대수"],["nonresDirection","방향"],["nonresDirectionBasis","방향 기준"]];
   for(const x of names){err=requiredValue(fd,...x);if(err)return err;}
+  const read = n => String(fd.get(n)||"").trim();
+  const use = read(group==="residential"?"buildingUse":"nonresBuildingUse");
+  if(type==="apartment" && /단독주택|다가구|다세대|연립주택/.test(use)) return "아파트와 건축물 용도가 일치하지 않습니다.";
+  if(type==="house" && /아파트/.test(use)) return "아파트는 매물 종류에서 아파트를 선택해 주세요.";
+  if(group==="nonres" && /공동주택|단독주택|다세대주택|연립주택|다가구주택/.test(use)) return "주거용 매물 종류와 건축물 용도를 확인해 주세요.";
+  const floorNumber = v => /^\d+\s*층?$/.test(v) ? parseInt(v,10) : null;
+  const total = floorNumber(read(group==="residential"?"totalFloors":"nonresTotalFloors"));
+  const current = floorNumber(read(group==="residential"?"currentFloor":"nonresCurrentFloor"));
+  if(total!==null && current!==null && (total<1 || current>total || current<1)) return "총 층수와 해당 층을 확인해 주세요.";
+  const area=read("legalArea");
+  const exclusive=area.match(/전용\s*([\d,.]+)/), supply=area.match(/공급\s*([\d,.]+)/);
+  if(exclusive && supply && Number(exclusive[1].replace(/,/g,""))>Number(supply[1].replace(/,/g,""))) return "전용면적이 공급면적보다 큽니다.";
+  const move=read(group==="residential"?"moveInDate":"nonresMoveInDate");
+  if(!/즉시|\d/.test(move)) return "입주 가능일은 즉시입주 또는 구체적인 날짜·시기로 입력해 주세요.";
+  if(group==="residential"){
+    const fee=read("managementFee");
+    if(!/^(없음|0\s*원)$/.test(fee) && !/월|정액/.test(fee)) return "관리비는 월 기준 금액으로 입력해 주세요.";
+    if(/^즉시\s*입주\s*협의$/.test(move)) return "즉시입주 가능 여부를 확인하거나 협의 가능한 구체적인 입주 시기를 입력해 주세요.";
+  }
   if(group==="residential" && !String(fd.get("managementFeeDetails")||"").trim() && !/^(없음|0\s*원)$/.test(String(fd.get("managementFee")||"").trim())) return "관리비 포함 항목 및 세부내역을 확인해 입력해 주세요.";
   return "";
 }
