@@ -21,7 +21,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
     <script src="firebase-config.js?v=20261026-searchstats2" defer></script>
-    <script src="script.js?v=24" defer></script>
+    <script src="script.js?v=25" defer></script>
     <script src="naver-import.js?v=11" defer></script>
     <script src="notice.js?v=11" defer></script>
     <link rel="alternate" type="application/rss+xml" title="현진부동산 최신 매물 RSS" href="https://realtysh.com/rss.xml">
@@ -247,7 +247,7 @@
       <form id="post-form"><fieldset id="private-memo-box" hidden style="margin:12px 0;padding:12px;border:1px solid #b5c8bc"><legend>관리자 전용 비밀메모 (고객 비공개)</legend><textarea name="privateMemo" rows="4" style="width:100%;box-sizing:border-box" placeholder="동·호수, 소유자 연락처, 상담 메모"></textarea><small id="private-memo-status"></small></fieldset>
         <div class="post-form-grid">
           <label class="post-field post-field-wide"><span>매물 제목</span><input name="title" required maxlength="80" placeholder="예: 시흥 신천동 역세권 상가"></label>
-          <label class="post-field"><span>매물 종류</span><select name="propertyType" required><option value="commercial">상가</option><option value="warehouse">공장·창고</option><option value="apartment">아파트</option><option value="presale">분양권</option><option value="land">토지</option><option value="other">기타</option><option value="house">단독주택 (기존)</option></select></label>
+          <label class="post-field"><span>매물 종류</span><select name="propertyType" required><option value="commercial">상가</option><option value="warehouse">공장·창고</option><option value="apartment">아파트</option><option value="presale">분양권</option><option value="land">토지</option><option value="other">기타</option><option value="house">빌라·주택 (공동주택·단독주택)</option></select></label>
           <label class="post-field"><span>거래 유형</span><select name="dealType" required><option value="sale">매매</option><option value="lease">전세</option><option value="monthly">월세</option></select></label>
           <label class="post-field featured-toggle"><span>메인 추천매물</span><span class="checkbox-line"><input type="checkbox" name="featured"> 메인화면 추천매물로 표시</span></label>
           <label class="post-field featured-toggle"><span>추천매물 순서</span><span class="checkbox-line"><input type="checkbox" name="featuredPinned"> ⭐ 추천매물 첫 번째 고정</span><small>선택 시 다른 매물의 첫 번째 고정은 자동 해제됩니다.</small></label>
@@ -260,7 +260,7 @@
             <div class="post-form-grid legal-common-fields">
               <label class="post-field"><span>면적(㎡) *</span><input name="legalArea" maxlength="60" placeholder="예: 공급 103.1㎡ / 전용 75.9㎡"></label>
 
-              <label class="post-field legal-residential"><span>건축물 용도 *</span><input name="buildingUse" maxlength="60" placeholder="예: 공동주택(아파트), 단독주택"></label>
+              <label class="post-field legal-residential"><span>건축물 용도 *</span><input name="buildingUse" list="residential-building-uses" maxlength="60" placeholder="대장상 용도 선택 또는 직접 입력"><datalist id="residential-building-uses"><option value="공동주택(다세대주택)"><option value="공동주택(연립주택)"><option value="공동주택(아파트)"><option value="단독주택"><option value="단독주택(다가구주택)"><option value="단독주택(다중주택)"></datalist></label>
               <label class="post-field legal-residential"><span>총 층수 *</span><input name="totalFloors" maxlength="20" placeholder="건축물대장 기준"></label>
               <label class="post-field legal-residential"><span>해당 층 *</span><input name="currentFloor" maxlength="20" placeholder="예: 10층"></label>
               <label class="post-field legal-residential"><span>사용승인일 등 *</span><input name="approvalDate" maxlength="40" placeholder="예: 2020-03-15"></label>
