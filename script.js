@@ -108,13 +108,29 @@ function createPostCard(post) {
   const eok=priceClean.match(/([0-9.]+)\s*억/), man=priceClean.match(/([0-9.]+)\s*만/);
   const tail=eok&&priceClean.slice(eok.index+eok[0].length).trim().match(/^([0-9.]+)/);
   card.dataset.marketPrice=eok||man?String((eok?Number(eok[1])*10000:0)+(man?Number(man[1]):tail?Number(tail[1]):0)):'';
-  const areaRow=normalizePropertyTable(post.propertyTable).find(row=>String(row[0]).trim()==='면적');
+  const propertyRows = normalizePropertyTable(post.propertyTable);
+  const areaRow=propertyRows.find(row=>String(row[0]).trim()==='면적');
   const areaText=String(areaRow?.[1]||'');
   const areaMatch=areaText.match(/전용\s*([0-9.]+)/)||areaText.match(/([0-9.]+)\s*(?:㎡|m²)/);
   card.dataset.marketArea=areaMatch?areaMatch[1]:'';
   card.dataset.mapAddress = String(post.location||'').replace(/\s*외\s*\d+\s*필지.*$/,'').replace(/\s+\d+동\s*\d+호.*$/,'').replace(/\s+\d+호.*$/,'').replace(/\s+\d+동(?:\s+\d+층)?\s*$/,'').replace(/\s+\d+층\s*$/,'').trim().replace(/^(?:경기도\s+)?시흥시\s+/,'경기도 시흥시 ');
+  // Use one map group for the two address forms of the same 2BL development site.
+  if (post.propertyType === "presale"
+      && /롯데캐슬\s*시그니처\s*\(?2\s*(?:블럭|블록|BL)/i.test(post.title || "")
+      && /^경기도 시흥시 은행동 288-1(?:번지)?(?:\s+일원)?$/.test(card.dataset.mapAddress)) {
+    card.dataset.mapAddress = "경기도 시흥시 은행동 288-1번지";
+  }
+  card.dataset.mapListingId = post.id;
+  if (post.propertyType === "apartment" || post.propertyType === "presale") {
+    const complex = propertyRows.find(([label]) => /^(단지명|단지·사업명)$/.test(label))?.[1]
+      || String(post.title || "").match(/시흥\s*롯데캐슬\s*시그니처\s*\(?[12]\s*(?:블럭|블록|BL)/i)?.[0];
+    const building = propertyRows.find(([label]) => /^(동|동·층 정보|동·호\/층 정보)$/.test(label))?.[1]
+      || post.title;
+    card.dataset.mapComplex = String(complex || "").trim();
+    card.dataset.mapBuilding = String(building || "").match(/(?<!\d)([1-9]\d{0,3})\s*동(?!\d)/)?.[1] || "";
+  }
   card.dataset.deal = post.dealType;
-  card.dataset.search = [post.title, post.location, post.description, post.price, postTypes[post.propertyType], dealTypes[post.dealType], ...normalizePropertyTable(post.propertyTable).flat()]
+  card.dataset.search = [post.title, post.location, post.description, post.price, postTypes[post.propertyType], dealTypes[post.dealType], ...propertyRows.flat()]
     .filter(Boolean)
     .join(" ")
     .toLocaleLowerCase("ko");
@@ -195,9 +211,15 @@ function createPostCard(post) {
   return card;
 }
 
-let selectedMapAddress="";
-window.getMarketAddress=()=>selectedMapAddress;
-window.selectMarketAddress=(address)=>{selectedMapAddress=address;document.getElementById("map-clear").hidden=!address;updateListings();};
+let selectedMapGroup = null;
+let selectedMapListings = null;
+window.getMarketMapGroup = () => selectedMapGroup;
+window.selectMarketMapGroup = (group) => {
+  selectedMapGroup = group;
+  selectedMapListings = group ? new Set(group.ids) : null;
+  document.getElementById("map-clear").hidden = !group;
+  updateListings();
+};
 function updateListings() {
   const query = searchQuery.value.trim().toLocaleLowerCase("ko");
   const deal = searchDeal.value;
@@ -213,7 +235,7 @@ function updateListings() {
     const matchesRegion = !region || (region === "other" ? !/(?:신천동|대야동|은행동)/.test(address) : address.includes(region));
     const matchesMarket = matchesRegion && matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area');
     card.dataset.mapEligible = String(matchesMarket);
-    card.hidden = !(matchesMarket && (!selectedMapAddress || card.dataset.mapAddress===selectedMapAddress));
+    card.hidden = !(matchesMarket && (!selectedMapListings || selectedMapListings.has(card.dataset.mapListingId)));
     if (!card.hidden) visibleCount += 1;
   });
 
@@ -227,7 +249,7 @@ function updateListings() {
 }
 
 function showListings(kind = selectedKind) {
-  selectedMapAddress="";document.getElementById("map-clear").hidden=true;
+  selectedMapGroup = null; selectedMapListings = null;document.getElementById("map-clear").hidden=true;
   selectedKind = kind;
   homeView.hidden = true;
   listingView.hidden = false;
@@ -859,7 +881,7 @@ async function recordSearchKeyword(keyword) {
 
 searchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  selectedMapAddress = "";
+  selectedMapGroup = null; selectedMapListings = null;
   document.getElementById("map-clear").hidden = true;
   window.marketInfo?.close();
   updateListings();
