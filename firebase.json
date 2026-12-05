@@ -44,7 +44,9 @@
       }
     ],
     "predeploy": [
-      "node generate-seo.js"
+      "node .github/scripts/check-hosting-source.js",
+      "node generate-seo.js",
+      "node .github/scripts/check-hosting-source.js"
     ]
   }
 }

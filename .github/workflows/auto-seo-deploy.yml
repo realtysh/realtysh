@@ -12,6 +12,8 @@ on:
     paths:
       - 'index.html'
       - 'script.js'
+      - 'market-map.js'
+      - '.github/scripts/check-hosting-source.js'
       - 'firebase-config.js'
       - 'generate-seo.js'
       - 'post.html'
@@ -32,10 +34,13 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -97,4 +102,8 @@ jobs:
       - name: Deploy Firebase Hosting
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
-        run: npx --yes firebase-tools@latest deploy --only hosting --project realtysh-51b01 --non-interactive
+        shell: bash
+        run: |
+          commit="$(git rev-parse HEAD)"
+          npx --yes firebase-tools@latest deploy --only hosting --project realtysh-51b01 --non-interactive \
+            --message "GitHub main $commit (Actions run $GITHUB_RUN_ID)"
