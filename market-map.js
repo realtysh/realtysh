@@ -213,13 +213,17 @@
     const anchor = document.createElement("div");
     anchor.style.cssText = "position:relative;width:44px;height:44px;pointer-events:none";
     pin.style.pointerEvents = "auto";
+    let position = group.position;
     if (offset.x || offset.y) {
+      const projection = map.getProjection();
+      const origin = projection.pointFromCoords(position);
+      // Move the overlay hit area along with the visible pin.
+      position = projection.coordsFromPoint(new kakao.maps.Point(origin.x + offset.x, origin.y + offset.y));
       const line = document.createElement("span");
       line.style.cssText = "position:absolute;left:22px;top:21px;height:2px;background:#17664d;transform-origin:left center";
       line.style.width = Math.hypot(offset.x, offset.y) + "px";
-      line.style.transform = "rotate(" + Math.atan2(offset.y, offset.x) + "rad)";
+      line.style.transform = "rotate(" + Math.atan2(-offset.y, -offset.x) + "rad)";
       anchor.append(line);
-      pin.style.transform = "translate(" + offset.x + "px," + offset.y + "px)";
     }
     anchor.append(pin);
     if (window.getMarketMapGroup?.()?.key === group.key) {
@@ -234,9 +238,12 @@
         ids: group.cards.map((card) => card.dataset.mapListingId),
       };
       window.selectMarketMapGroup(selection);
-      if (selection && isMobile()) get("property-grid").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (selection && isMobile()) {
+        get("property-grid").querySelector(".property-card:not([hidden])")
+          ?.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
     };
-    return new kakao.maps.CustomOverlay({ position: group.position, content: anchor, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3, clickable: true });
+    return new kakao.maps.CustomOverlay({ position, content: anchor, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3, clickable: true });
   }
 
   function refresh() {
