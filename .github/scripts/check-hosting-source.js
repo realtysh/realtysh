@@ -19,7 +19,9 @@ try {
   if (head !== main) throw new Error("The checkout is not current GitHub main.");
 
   const modified = git("diff", "--name-only", "-z", "HEAD", "--");
-  const untracked = git("ls-files", "--others", "--exclude-standard", "-z");
+  // Firebase Hosting excludes these CLI artifacts from its upload.
+  const untracked = git("ls-files", "--others", "--exclude-standard", "-z",
+    "--exclude=firebase-debug.log", "--exclude=firebase-debug.*.log", "--exclude=/.firebase/");
   const outsideSeo = (modified + untracked).split("\0").filter((file) => file && !generatedSeoFile.test(file));
   if (outsideSeo.length) throw new Error("The checkout has local changes outside generated SEO files.");
 
