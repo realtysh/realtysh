@@ -219,11 +219,6 @@
       const origin = projection.pointFromCoords(position);
       // Move the overlay hit area along with the visible pin.
       position = projection.coordsFromPoint(new kakao.maps.Point(origin.x + offset.x, origin.y + offset.y));
-      const line = document.createElement("span");
-      line.style.cssText = "position:absolute;left:22px;top:21px;height:2px;background:#17664d;transform-origin:left center";
-      line.style.width = Math.hypot(offset.x, offset.y) + "px";
-      line.style.transform = "rotate(" + Math.atan2(-offset.y, -offset.x) + "rad)";
-      anchor.append(line);
     }
     anchor.append(pin);
     if (window.getMarketMapGroup?.()?.key === group.key) {
