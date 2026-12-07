@@ -49,7 +49,8 @@
  const fee=d.managementFee;
  const feeText=typeof fee==='number'&&Number.isFinite(fee)&&fee>=0?((t==='presale'&&fee===0)?'입주 전으로 관리비 미정':fee.toLocaleString('ko-KR')+'원'):typeof fee==='string'&&fee.trim()?fee.trim():(t==='presale'?'입주 전으로 관리비 미정':'');
  if(feeText)for(const n of ['managementFee','nonresManagementFee','presaleManagementFee'])set(n,feeText);
- for(const [key,names] of [['buildingUse',['buildingUse','nonresBuildingUse']],['approvalDate',['approvalDate','nonresApprovalDate']],['moveInDate',['moveInDate']],['parking',['parking','nonresParking','presaleParking']],['managementFeeDetails',['managementFeeDetails']]]){const v=d[key];if(typeof v==='string'&&v.trim())for(const n of names)set(n,v);}
+ for(const [key,names] of [['buildingUse',['buildingUse','nonresBuildingUse']],['approvalDate',['approvalDate','nonresApprovalDate']],['moveInDate',['moveInDate','nonresMoveInDate']],['parking',['parking','nonresParking','presaleParking']],['managementFeeDetails',['managementFeeDetails']]]){const v=d[key];if(typeof v==='string'&&v.trim())for(const n of names)set(n,v);}
+ for(const name of ['moveInNegotiable','nonresMoveInNegotiable']){const field=form.elements.namedItem(name);if(field)field.checked=d.moveInNegotiable===true;}
  const confirmed=form.elements.namedItem('legalAdConfirmed');if(confirmed)confirmed.checked=false;
  set('unitInfo',unit);set('presaleTotalFloors',d.totalFloor??'');set('presaleRoomCount',d.roomCount??'');set('presaleBathroomCount',d.bathRoomCount??'');set('presaleDirection',dir[d.direction]||'');set('presaleDirectionBasis',d.directionStandard||'');
  if(z.landSpace>0)set('siteArea',`${z.landSpace}㎡`);if(z.floorSpace>0)set('buildingArea',`${z.floorSpace}㎡`);
