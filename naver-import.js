@@ -47,7 +47,7 @@
  const vals=[['totalFloors',d.totalFloor],['currentFloor',d.floor],['roomCount',d.roomCount],['bathroomCount',d.bathRoomCount],['direction',dir[d.direction]],['directionBasis',d.directionStandard]];
  for(const [n,v] of vals){if(v!=null){set(n,v);set('nonres'+n[0].toUpperCase()+n.slice(1),v);}}
  const fee=d.managementFee;
- const feeText=typeof fee==='number'&&Number.isFinite(fee)&&fee>=0?((t==='presale'&&fee===0)?'입주 전으로 관리비 미정':fee.toLocaleString('ko-KR')+'원'):typeof fee==='string'&&fee.trim()?fee.trim():(t==='presale'?'입주 전으로 관리비 미정':'');
+ const feeText=typeof fee==='number'&&Number.isFinite(fee)&&fee>=0?((t==='presale'&&fee===0)?'입주 전으로 관리비 미정':(/최근\s*3개월\s*평균/.test(d.managementFeeDetails||'')?'월평균 ':'')+fee.toLocaleString('ko-KR')+'원'):typeof fee==='string'&&fee.trim()?fee.trim():(t==='presale'?'입주 전으로 관리비 미정':'');
  if(feeText)for(const n of ['managementFee','nonresManagementFee','presaleManagementFee'])set(n,feeText);
  for(const [key,names] of [['buildingUse',['buildingUse','nonresBuildingUse']],['approvalDate',['approvalDate','nonresApprovalDate']],['moveInDate',['moveInDate','nonresMoveInDate']],['parking',['parking','nonresParking','presaleParking']],['managementFeeDetails',['managementFeeDetails']]]){const v=d[key];if(typeof v==='string'&&v.trim())for(const n of names)set(n,v);}
  for(const name of ['moveInNegotiable','nonresMoveInNegotiable']){const field=form.elements.namedItem(name);if(field)field.checked=d.moveInNegotiable===true;}
