@@ -461,7 +461,11 @@
   const mobile = /Android|iPhone|iPad|iPod|Windows Phone/i.test(ua) ||
     (navigator.userAgentData && navigator.userAgentData.mobile) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (mobile) return;
+  const samsung = /Android/i.test(ua) && /SamsungBrowser|\bSM-|\bSAMSUNG|\bSHV-|\bSHW-/i.test(ua);
+  const targeted = samsung && /Chrome|SamsungBrowser/i.test(ua);
+  const fallbackParam = "phoneFallback";
+  const fallbackNumber = new URL(location.href).searchParams.get(fallbackParam);
+  if (mobile && !targeted && !fallbackNumber) return;
   const dialog = document.createElement("dialog");
   dialog.setAttribute("aria-label", "현진부동산 전화 상담");
   dialog.style.cssText = "width:min(340px,85vw);box-sizing:border-box;border:1px solid #ddd;border-radius:14px;padding:24px;text-align:center;background:#fff;color:#18251e;";
@@ -475,17 +479,42 @@
   close.textContent = "닫기";
   close.style.cssText = "padding:10px 24px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#18251e;cursor:pointer;";
   close.addEventListener("click", () => dialog.close());
-  dialog.append(heading, number, close);
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.textContent = "전화번호 복사";
+  copy.style.cssText = close.style.cssText + "margin-right:8px;";
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(number.textContent); copy.textContent = "복사 완료"; }
+    catch (_) { const range = document.createRange(); range.selectNodeContents(number); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
+  });
+  dialog.append(heading, number, copy, close);
   document.body.append(dialog);
   document.addEventListener("click", function (event) {
     const link = event.target.closest && event.target.closest('a[href^="tel:"]');
     if (!link) return;
+    if (mobile && !targeted) return;
     event.preventDefault();
     const digits = link.getAttribute("href").slice(4).replace(/[^0-9]/g, "");
+    if (targeted) {
+      const fallback = new URL(location.href);
+      fallback.searchParams.set(fallbackParam, digits);
+      location.href = "intent:" + digits + "#Intent;scheme=tel;action=android.intent.action.DIAL;package=com.samsung.android.dialer;S.browser_fallback_url=" + encodeURIComponent(fallback.href) + ";end";
+      return;
+    }
+    showNumber(digits);
+  }, true);
+  function showNumber(digits) {
+    copy.textContent = "전화번호 복사";
     number.textContent = digits === "01036641861" ? "010-3664-1861" :
       digits === "0313131862" ? "031-313-1862" : digits;
     if (!dialog.open) dialog.showModal();
-  }, true);
+  }
+  if (fallbackNumber && /^(01036641861|0313131862)$/.test(fallbackNumber)) {
+    const clean = new URL(location.href);
+    clean.searchParams.delete(fallbackParam);
+    history.replaceState(history.state, "", clean.href);
+    showNumber(fallbackNumber);
+  }
 })();
 </script>
 </body>
