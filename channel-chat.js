@@ -26,7 +26,7 @@
   if (!header || !window.ChannelIO) return;
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("consultation.css", document.currentScript.src);
+  stylesheet.href = new URL("consultation.css?v=20261211-3", document.currentScript.src);
   document.head.append(stylesheet);
 
   const questions = [
@@ -116,7 +116,13 @@
   }
   const top = entry("채팅 상담 · 바로 문의", "top");
   top.classList.add("consult-top");
-  header.append(top);
+  const cadastral = document.querySelector(".map-switch #map-cadastral");
+  if (cadastral) {
+    top.classList.add("consult-map-top");
+    cadastral.after(top);
+  } else {
+    header.append(top);
+  }
   const dock = document.createElement("div");
   dock.className = "consult-dock";
   const phone = document.createElement("a");
