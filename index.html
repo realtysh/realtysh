@@ -452,5 +452,41 @@
  <label>최신 네이버 상세 JSON (컴퓨터에서만 읽기) <input id="naver-local-file" type="file" accept=".json,application/json"></label><button type="button" id="naver-save-all">전체 매물 비공개 등록</button><p id="naver-import-summary"></p><input id="naver-import-search" placeholder="단지명·주소·매물번호 검색" style="width:100%;padding:10px;margin-bottom:12px"/>
  <div id="naver-import-list" style="max-height:55vh;overflow:auto"></div>
  </dialog><div class="market-contact"><a href="tel:01036641861">전화 상담</a><button type="button" id="market-inquiry">매물 접수</button></div><script>window.addEventListener('DOMContentLoaded',()=>{document.getElementById('market-region').addEventListener('change',()=>{window.marketInfo?.close();window.selectMarketMapGroup(null);});document.getElementById('market-inquiry').onclick=()=>document.getElementById('hero-open-inquiry').click();if(!location.hash)showListings('all');});</script><script>
-</script><script src="market-map.js?v=3" defer></script></body>
+</script><script src="market-map.js?v=3" defer></script>
+<script>
+(function () {
+  "use strict";
+  // Keep native dialing on phones; never launch a telephone protocol on desktop.
+  const ua = navigator.userAgent || "";
+  const mobile = /Android|iPhone|iPad|iPod|Windows Phone/i.test(ua) ||
+    (navigator.userAgentData && navigator.userAgentData.mobile) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (mobile) return;
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-label", "현진부동산 전화 상담");
+  dialog.style.cssText = "width:min(340px,85vw);box-sizing:border-box;border:1px solid #ddd;border-radius:14px;padding:24px;text-align:center;background:#fff;color:#18251e;";
+  const heading = document.createElement("h2");
+  heading.textContent = "현진부동산 전화 상담";
+  heading.style.cssText = "font-size:18px;margin:0 0 16px;";
+  const number = document.createElement("p");
+  number.style.cssText = "font-size:26px;font-weight:700;margin:12px 0 24px;user-select:all;";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "닫기";
+  close.style.cssText = "padding:10px 24px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#18251e;cursor:pointer;";
+  close.addEventListener("click", () => dialog.close());
+  dialog.append(heading, number, close);
+  document.body.append(dialog);
+  document.addEventListener("click", function (event) {
+    const link = event.target.closest && event.target.closest('a[href^="tel:"]');
+    if (!link) return;
+    event.preventDefault();
+    const digits = link.getAttribute("href").slice(4).replace(/[^0-9]/g, "");
+    number.textContent = digits === "01036641861" ? "010-3664-1861" :
+      digits === "0313131862" ? "031-313-1862" : digits;
+    if (!dialog.open) dialog.showModal();
+  }, true);
+})();
+</script>
+</body>
 </html>
