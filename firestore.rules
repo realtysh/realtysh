@@ -21,7 +21,14 @@ service cloud.firestore {
     }
 
     match /naverDrafts/{draftId} {
-      allow read, write: if isAdmin();
+
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && textWithoutCustomerPhone(request.resource.data.get('memo', ''))
+        && textWithoutCustomerPhone(request.resource.data.get('privateMemo', ''))
+        && textWithoutCustomerPhone(request.resource.data.get('detail', {}).get('privateMemo', ''))
+        && textWithoutCustomerPhone(request.resource.data.get('detail', {}).get('description', ''));
+
     }
 
     match /posts/{postId} {
@@ -135,7 +142,7 @@ service cloud.firestore {
             && request.resource.data.source in ['naver-paid','naver-organic','naver-referral','naver-unknown','direct','other']
             && validMetricKeyword(request.resource.data.keyword)
             && (request.resource.data.kind != 'visit' || request.resource.data.repeat is bool))
-          || (request.resource.data.kind in ['interaction','end','checkpoint','pin','detail','phone','chat','messenger']
+          || (request.resource.data.kind in ['interaction','end','checkpoint','pin','detail','phone','chat','messenger','chat_top','chat_bottom','chat_listing','chat_created']
             && !request.resource.data.keys().hasAny(['source','keyword','repeat']))
         );
       allow delete: if isAdmin();
@@ -208,7 +215,15 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
+
+    function textWithoutCustomerPhone(value) {
+      return value == null || (value is string
+        && !value.replace('(010[ .-]*3664[ .-]*1861|031[ .-]*313[ .-]*1862)', '')
+          .matches('[\\s\\S]*(0(1[016789]|2|[3-6][1-5]|70|50[2-8])|[+]82[ .-]*(10|2|[3-6][1-5]|70))[ ().-]*[0-9]{3,4}[ .-]*[0-9]{4}[\\s\\S]*'));
+    }
+
     function validPost(data) {
+
       return data.keys().hasOnly([
           'title', 'location', 'propertyType', 'dealType', 'price', 'description',
           'area', 'rooms', 'bathrooms', 'imageUrl', 'createdAt', 'updatedAt',
@@ -224,6 +239,8 @@ service cloud.firestore {
         && data.dealType in ['sale', 'lease', 'monthly']
         && data.price is string && data.price.size() > 0 && data.price.size() <= 40
         && data.description is string && data.description.size() > 0 && data.description.size() <= 10000
+        && textWithoutCustomerPhone(data.title) && textWithoutCustomerPhone(data.location)
+        && textWithoutCustomerPhone(data.description)
         && data.createdAt is timestamp && data.updatedAt is timestamp
         && (!('area' in data) || (data.area is string && data.area.size() <= 20))
         && (!('rooms' in data) || (data.rooms is string && data.rooms.size() <= 12))

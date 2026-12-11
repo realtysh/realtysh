@@ -176,6 +176,7 @@ function renderPost(post) {
   }
   postExists = true;
   updateSeo(post);
+  window.realtyshConsult?.setListing(post.title, dealTypes[post.dealType] || "거래", post.price, postId);
   const typeTag = document.createElement("span");
   typeTag.textContent = propertyTypes[post.propertyType] || "매물";
   const dealTag = document.createElement("span");

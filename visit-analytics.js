@@ -34,7 +34,7 @@
   function summarize(events) {
     const visits = new Map();
     for (const e of events) {
-      const visit = visits.get(e.session) || {ms:0, contact:{pin:0, detail:0, phone:0, chat:0, messenger:0}};
+      const visit = visits.get(e.session) || {ms:0, contact:{pin:0, detail:0, phone:0, chat:0, messenger:0, chat_top:0, chat_bottom:0, chat_listing:0, chat_created:0}};
       visit.ms = Math.max(visit.ms,e.ms || 0);
       visit.bot ||= e.kind === "bot";
       visit.confirmed ||= e.kind === "interaction";
@@ -44,11 +44,12 @@
       visits.set(e.session,visit);
     }
     const result = {confirmed:0, unique:0, repeat:0, suspected:0, unconfirmed:0, short:0, measured:0, elapsed:0,
-      pin:0, detail:0, phone:0, chat:0, messenger:0, sources:{}, keywords:{}};
+      pin:0, detail:0, phone:0, chat:0, messenger:0, chat_top:0, chat_bottom:0, chat_listing:0, chat_created:0, consultationVisits:0, sources:{}, keywords:{}};
     for (const visit of visits.values()) {
       if (visit.bot) { result.suspected++; continue; }
       if (visit.confirmed) {
         result.confirmed++;
+        if (visit.contact.phone || visit.contact.messenger) result.consultationVisits++;
         if (visit.entry) result[visit.entry.repeat ? "repeat" : "unique"]++;
       } else result.unconfirmed++;
       if (visit.ended) {
@@ -137,6 +138,8 @@
       if (!event.isTrusted) return;
       interact(event);
       if (event.target.closest?.('a[href^="tel:"]')) send("phone");
+      const placement = event.target.closest?.("[data-consult-chat]")?.dataset.consultChat;
+      if (["top", "bottom", "listing"].includes(placement)) send("chat_" + placement);
       if (event.target.closest?.("[data-map-group-kind]")) send("pin");
       if (event.target.closest?.(".hyunjin-card-call")) send("chat");
     },true);
@@ -157,9 +160,9 @@
     window.setInterval(() => {
       if (!document.hidden) { remember(); send("checkpoint"); }
     },30000);
-    if (typeof window.ChannelIO === "function") window.ChannelIO("onShowMessenger",() => send("messenger"));
+
   }
-  const api = {safeKeyword,attribution,summarize,start,suspected,detail:() => active?.send("detail")};
+  const api = {chatCreated:() => active?.send("chat_created"),messenger:() => active?.send("messenger"),safeKeyword,attribution,summarize,start,suspected,detail:() => active?.send("detail")};
   if (typeof module === "object") module.exports = api;
   else window.realtyshAnalytics = api;
 })();

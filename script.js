@@ -196,7 +196,7 @@ function createPostCard(post) {
     const panel=document.createElement("div");
     panel.style.cssText="display:flex;align-items:center;gap:6px;padding:4px 8px;min-width:0";
     const memo=document.createElement("textarea");
-    memo.rows=2;memo.placeholder="비밀메모: 동·호수 / 연락처 / 협의내용";
+    memo.rows=2;memo.placeholder="비밀메모: 동·호수 / 협의내용";
     memo.setAttribute("aria-label","관리자 전용 비밀메모");
     memo.style.cssText="flex:1;min-width:0;width:100%;font-size:13px;line-height:1.35;padding:4px;border:1px solid #b5c8bc;border-radius:4px;resize:vertical";
     memo.disabled=true;
@@ -205,7 +205,7 @@ function createPostCard(post) {
     panel.append(memo,save);card.append(panel);
     ref.get().then(snap=>{if(!allowed())return;memo.value=String(snap.data()?.memo||"");memo.disabled=false;}).catch(()=>{if(allowed())memo.placeholder="메모 조회 실패 — 새로고침";});
     memo.addEventListener("input",()=>{save.disabled=false;save.textContent="저장";});
-    save.addEventListener("click",async()=>{if(!allowed()||memo.disabled)return;save.disabled=true;memo.disabled=true;try{await ref.set({memo:memo.value,postId:post.id},{merge:true});if(allowed())save.textContent="완료";}catch(e){if(allowed()){save.textContent="재시도";save.disabled=false;}}finally{if(allowed())memo.disabled=false;}});
+    save.addEventListener("click",async()=>{if(!allowed()||memo.disabled)return;save.disabled=true;memo.disabled=true;try{await ref.set({memo:window.realtyshPrivacy.clean(memo.value),postId:post.id},{merge:true});if(allowed())save.textContent="완료";}catch(e){if(allowed()){save.textContent="재시도";save.disabled=false;}}finally{if(allowed())memo.disabled=false;}});
   }
 
   return card;
@@ -537,13 +537,51 @@ async function loadStatsForDate(dateKey) {
         ["평균 체류", m.measured ? Math.round(m.elapsed/m.measured/1000) + "초" : "—"],
         ["5초 이내 이탈", m.short + " / " + m.measured + "회"], ["지도 핀 클릭", m.pin + "회"],
         ["상세 열람", m.detail + "회"], ["전화 클릭", m.phone + "회"], ["채팅 버튼 클릭", m.chat + "회"],
-        ["채팅창 열림 (위젯 포함)", m.messenger + "회"], ["네이버 유료 태그", (m.sources["naver-paid"] || 0) + "회"],
+        ["PC 상단 채팅 클릭", m.chat_top + "회"], ["모바일 하단 채팅 클릭", m.chat_bottom + "회"],
+        ["매물별 채팅 클릭", m.chat_listing + "회"], ["채팅창 열림", m.messenger + "회"], ["새 채팅 생성", m.chat_created + "회"], ["네이버 유료 태그", (m.sources["naver-paid"] || 0) + "회"],
         ["네이버 일반검색 추정", (m.sources["naver-organic"] || 0) + "회"], ["네이버 기타·미분류",
           ((m.sources["naver-referral"] || 0)+(m.sources["naver-unknown"] || 0)) + "회"]);
       const terms = Object.entries(m.keywords).sort((a,b) => b[1]-a[1]).map(([term,count]) => term + " " + count + "회");
       if (terms.length) cards.push(["네이버 유입 검색어", terms.join(", ")]);
     }
+
+    const compare = document.createElement("button");
+    compare.type = "button";
+    compare.textContent = "변경 전후 7일 상담 비교";
+    const comparison = document.createElement("p");
+    comparison.setAttribute("aria-live", "polite");
+    compare.addEventListener("click", async () => {
+      compare.disabled = true;
+      comparison.textContent = "비교 통계를 불러오는 중입니다.";
+      try {
+        const launch = new Date("2026-12-11T00:00:00+09:00");
+        const key = offset => new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Seoul"})
+          .format(new Date(launch.getTime() + offset * 86400000));
+        const yesterday = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Seoul"})
+          .format(new Date(Date.now() - 86400000));
+        const read = async (from, to) => {
+          const snapshot = await database.collection("visitMetrics")
+            .where("dateKey", ">=", from).where("dateKey", "<=", to).get();
+          const totals = window.realtyshAnalytics.summarize(snapshot.docs.map(doc => doc.data()));
+          return totals.confirmed
+            ? (100 * totals.consultationVisits / totals.confirmed).toFixed(1) + "% (" + totals.consultationVisits + "/" + totals.confirmed + "세션)"
+            : "활동 확인 세션 없음";
+        };
+        const [before, after] = await Promise.all([
+          read(key(-7), key(-1)), yesterday >= key(1) ? read(key(1), yesterday < key(7) ? yesterday : key(7)) : "집계 대기"
+        ]);
+        comparison.textContent = "변경 전 " + before + " · 변경 후 " + after
+          + (yesterday >= key(1) && yesterday < key(7) ? " (7일 집계 중)" : "")
+          + ". 배포일 제외. 활동 확인 세션 중 전화 클릭 또는 채팅창 열림이 있었던 비율이며, 통계 도입 전 날짜의 기록은 없습니다.";
+      } catch {
+        comparison.textContent = "상담 비교 통계를 불러오지 못했습니다.";
+      } finally {
+        compare.disabled = false;
+      }
+    });
+    statsSummary.append(compare, comparison);
     cards.forEach(([label,value]) => {
+
       const card=document.createElement("div"); card.className="stats-summary-card";
       const small=document.createElement("small"); small.textContent=label;
       const strong=document.createElement("strong"); strong.textContent=value;
@@ -1294,8 +1332,9 @@ postForm.addEventListener("submit", async (event) => {
     postData.representativePhotoUrl = representativePhotoUrl;
     postData.imageUrl = representativePhotoUrl || (currentPhotoUrls.length ? "" : currentPost?.imageUrl || "");
     const timestamp = firebase.firestore.FieldValue.serverTimestamp();
+    Object.assign(postData, window.realtyshPrivacy.cleanData(postData));
     const memoRef=database.collection("naverDrafts").doc("postMemo_"+postReference.id);
-    const memoData={memo:String(formData.get("privateMemo")||""),postId:postReference.id};
+    const memoData={memo:window.realtyshPrivacy.clean(formData.get("privateMemo")||""),postId:postReference.id};
     if (wantsPinned) {
       const batch = database.batch();
       batch.set(memoRef,memoData);
