@@ -393,88 +393,18 @@ function getKoreaDateKey(date = new Date()) {
   return `${map.year}-${map.month}-${map.day}`;
 }
 
-function isLikelyBot() {
-  const ua = navigator.userAgent || "";
-  return navigator.webdriver || /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|kakaotalk-scrap|naverbot|yeti|googlebot/i.test(ua);
-}
-
-function getVisitorId() {
-  const key = "hyunjin-anon-visitor-id";
-  let id = localStorage.getItem(key);
-  if (!id) {
-    id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    localStorage.setItem(key, id);
-  }
-  return id;
-}
-
-function getVisitSource() {
-  if (!document.referrer) return { source: "직접접속", referrerHost: "" };
-  try {
-    const host = new URL(document.referrer).hostname.replace(/^www\./, "");
-    if (host.endsWith("naver.com")) return { source: "네이버", referrerHost: host };
-    if (host.endsWith("google.com") || host.endsWith("google.co.kr")) return { source: "구글", referrerHost: host };
-    if (host === location.hostname) return { source: "내부이동", referrerHost: host };
-    return { source: "기타", referrerHost: host.slice(0, 120) };
-  } catch { return { source: "기타", referrerHost: "" }; }
-}
-
-function getDeviceType() {
-  const ua = navigator.userAgent || "";
-  if (/tablet|ipad/i.test(ua)) return "태블릿";
-  if (/mobile|iphone|android/i.test(ua)) return "모바일";
-  return "PC";
-}
-
-async function recordTodayVisit() {
-  if (!database || isAdmin || isLikelyBot()) return;
-  const dateKey = getKoreaDateKey();
-  const storageKey = `hyunjin-visit-${dateKey}`;
-  if (localStorage.getItem(storageKey)) return;
-
-  const visitorId = getVisitorId();
-  const eventId = `${dateKey}_${visitorId}`.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const eventRef = database.collection("visitorEvents").doc(eventId);
-  const statsRef = database.collection("dailyStats").doc(dateKey);
-  const { source, referrerHost } = getVisitSource();
-  const landingPath = `${location.pathname}${location.search}`.slice(0, 500);
-
-  try {
-    await eventRef.set({
-      dateKey, visitorId, source, referrerHost, landingPath,
-      device: getDeviceType(), createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    // 방문 상세가 생성되면 이 브라우저의 오늘 방문은 기록된 것으로 처리합니다.
-    // dailyStats 증가가 실패해도 관리자 통계는 visitorEvents를 기준으로 계산합니다.
-    localStorage.setItem(storageKey, "1");
-    try {
-      await statsRef.set({ visitors: firebase.firestore.FieldValue.increment(1) }, { merge: true });
-    } catch (statsError) {
-      console.warn("오늘 방문자 합계 증가는 건너뜁니다.", statsError);
-    }
-  } catch (error) {
-    // 같은 날짜+브라우저 문서가 이미 있으면 중복 방문으로 보고 종료합니다.
-    if (error?.code === "already-exists" || error?.code === "permission-denied") {
-      // permission-denied는 기존 문서 update 차단일 수도 있으므로 중복 재시도를 막습니다.
-      localStorage.setItem(storageKey, "1");
-    } else {
-      console.warn("오늘 방문자 집계를 건너뜁니다.", error);
-    }
-  }
-}
-
-async function recordDailyPostView() {
-  if (!database || !postId || isAdmin || isLikelyBot()) return;
-  const dateKey = getKoreaDateKey();
-  try {
-    await database.collection("dailyStats").doc(dateKey).set({
-      postViews: {
-        [postId]: firebase.firestore.FieldValue.increment(1)
-      }
-    }, { merge: true });
-  } catch (error) {
-    console.error("날짜별 매물 조회수 증가에 실패했습니다.", error);
-  }
+let viewAuthReady = false;
+let listingLoaded = false;
+let viewRecorded = false;
+function recordLoadedPostView() {
+  if (!viewAuthReady || !listingLoaded || viewRecorded || isAdmin || window.realtyshAnalytics?.suspected()) return;
+  viewRecorded = true;
+  window.realtyshAnalytics?.detail();
+  const batch = database.batch();
+  const increment = firebase.firestore.FieldValue.increment(1);
+  batch.update(database.collection("posts").doc(postId),{views:increment});
+  batch.set(database.collection("dailyStats").doc(getKoreaDateKey()),{postViews:{[postId]:increment}},{merge:true});
+  batch.commit().catch(error => console.error("매물 조회수 저장 실패",error));
 }
 
 function connectPostPage() {
@@ -526,24 +456,14 @@ function connectPostPage() {
         privateComments.hidden = true;
       }
       connectPrivateComments();
-      if (!isAdmin && !isLikelyBot()) {
-        // 검색엔진/외부 링크에서 매물 상세로 바로 들어온 실제 방문만 오늘 방문자로 기록합니다.
-        recordTodayVisit();
-        // auth 상태 콜백이 두 번 호출되더라도 같은 페이지 로드에서는 조회수를 한 번만 기록합니다.
-        const viewGuardKey = `hyunjin-post-viewed-${postId}`;
-        if (!sessionStorage.getItem(viewGuardKey)) {
-          sessionStorage.setItem(viewGuardKey, "1");
-          database.collection("posts").doc(postId).update({
-            views: firebase.firestore.FieldValue.increment(1)
-          }).catch((error) => {
-            console.error("조회수 증가에 실패했습니다.", error);
-          });
-          recordDailyPostView();
-        }
-      }
-});
+      viewAuthReady = true;
+      window.realtyshAnalytics?.start(database, () => !isAdmin);
+      recordLoadedPostView();
+    });
     unsubscribePost = database.collection("posts").doc(postId).onSnapshot((snapshot) => {
       renderPost(snapshot.exists ? snapshot.data() : null);
+      listingLoaded = snapshot.exists;
+      recordLoadedPostView();
     }, (error) => {
       console.error("게시글 조회에 실패했습니다.", error);
       setPostStatus(error.code === "permission-denied"

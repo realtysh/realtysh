@@ -55,6 +55,7 @@ ${image?`<meta property="og:image" content="${esc(image)}">`:""}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
 <script src="firebase-config.js?v=__BUILD_ID__" defer></script>
+<script src="../visit-analytics.js?v=1" defer></script>
 <script src="../post.js?v=__BUILD_ID__" defer></script>
 <script src="../channel-chat.js?v=20261116" defer></script>
 </head>

@@ -102,7 +102,7 @@ service cloud.firestore {
       allow create: if request.resource.data.keys().hasOnly(['dateKey','keyword','createdAt'])
         && request.resource.data.keys().hasAll(['dateKey','keyword','createdAt'])
         && request.resource.data.dateKey is string && request.resource.data.dateKey.size() == 10
-        && request.resource.data.keyword is string && request.resource.data.keyword.size() > 0 && request.resource.data.keyword.size() <= 100
+        && validMetricKeyword(request.resource.data.keyword) && request.resource.data.keyword.size() > 0
         && request.resource.data.createdAt is timestamp;
       allow update, delete: if isAdmin();
     }
@@ -120,6 +120,30 @@ service cloud.firestore {
         && request.resource.data.device in ['PC','모바일','태블릿']
         && request.resource.data.createdAt == request.time;
       allow update, delete: if isAdmin();
+    }
+
+    match /visitMetrics/{eventId} {
+      allow read: if isAdmin();
+      allow create: if !isAdmin() && request.resource.data.keys().hasAll(['dateKey','session','kind','ms','createdAt'])
+        && request.resource.data.keys().hasOnly(['dateKey','session','kind','ms','createdAt','source','keyword','repeat'])
+        && request.resource.data.dateKey is string && request.resource.data.dateKey.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.session is string && request.resource.data.session.matches('[a-f0-9-]{36}')
+        && request.resource.data.ms is int && request.resource.data.ms >= 0 && request.resource.data.ms <= 86400000
+        && request.resource.data.createdAt == request.time
+        && (
+          (request.resource.data.kind in ['visit','bot']
+            && request.resource.data.source in ['naver-paid','naver-organic','naver-referral','naver-unknown','direct','other']
+            && validMetricKeyword(request.resource.data.keyword)
+            && (request.resource.data.kind != 'visit' || request.resource.data.repeat is bool))
+          || (request.resource.data.kind in ['interaction','end','checkpoint','pin','detail','phone','chat','messenger']
+            && !request.resource.data.keys().hasAny(['source','keyword','repeat']))
+        );
+      allow delete: if isAdmin();
+    }
+
+    function validMetricKeyword(value) {
+      return value is string && value.size() <= 40
+        && value.matches('(현진|부동산|공인중개사|시흥|신천|대야|은행|매화|방산|롯데캐슬|시그니처|센트럴|푸르지오|호반|에피트|아파트|분양권|다세대|빌라|상가|공장|창고|토지|매물|매매|전세|월세|임대|직거래|급매|시세|역세권|역|동| )*');
     }
 
     match /listingInquiries/{inquiryId} {

@@ -431,93 +431,6 @@ function getKoreaDayStart() {
   return new Date(Date.UTC(Number(value.year), Number(value.month) - 1, Number(value.day) - 1, 15, 0, 0));
 }
 
-function isLikelyBot() {
-  const ua = navigator.userAgent || "";
-  return navigator.webdriver || /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|kakaotalk-scrap|naverbot|yeti|googlebot/i.test(ua);
-}
-
-function getVisitorId() {
-  const key = "hyunjin-anon-visitor-id";
-  let id = localStorage.getItem(key);
-  if (!id) {
-    id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    localStorage.setItem(key, id);
-  }
-  return id;
-}
-
-function getVisitSource() {
-  if (!document.referrer) return { source: "직접접속", referrerHost: "" };
-  try {
-    const host = new URL(document.referrer).hostname.replace(/^www\./, "");
-    if (host.endsWith("naver.com")) return { source: "네이버", referrerHost: host };
-    if (host.endsWith("google.com") || host.endsWith("google.co.kr")) return { source: "구글", referrerHost: host };
-    if (host === location.hostname) return { source: "내부이동", referrerHost: host };
-    return { source: "기타", referrerHost: host.slice(0, 120) };
-  } catch { return { source: "기타", referrerHost: "" }; }
-}
-
-function getDeviceType() {
-  const ua = navigator.userAgent || "";
-  if (/tablet|ipad/i.test(ua)) return "태블릿";
-  if (/mobile|iphone|android/i.test(ua)) return "모바일";
-  return "PC";
-}
-
-async function recordTodayVisit() {
-  if (!database || isAdmin || isLikelyBot()) return;
-  const dateKey = getKoreaDateKey();
-  const storageKey = `hyunjin-visit-${dateKey}`;
-  if (localStorage.getItem(storageKey)) return;
-
-  const visitorId = getVisitorId();
-  const eventId = `${dateKey}_${visitorId}`.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const statsRef = database.collection("dailyStats").doc(dateKey);
-  const eventRef = database.collection("visitorEvents").doc(eventId);
-  const { source, referrerHost } = getVisitSource();
-  const landingPath = `${location.pathname}${location.search}`.slice(0, 500);
-
-  try {
-    // 익명 사용자는 dailyStats/visitorEvents를 읽을 수 없으므로 transaction read를 쓰지 않습니다.
-    // eventId가 날짜+브라우저 ID로 고정되어 있어 같은 브라우저의 하루 중복 생성은 Firestore 문서 ID로 막습니다.
-    // Firestore Web SDK의 DocumentReference에는 create()가 없습니다.
-    // set()은 문서가 없을 때 create 규칙을 사용하고, 이미 있으면 update 규칙에서 차단되어 하루 중복 집계를 막습니다.
-    await eventRef.set({
-      dateKey, visitorId, source, referrerHost, landingPath,
-      device: getDeviceType(), createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    // 방문 상세가 생성되면 오늘 방문 기록은 완료된 것으로 처리합니다.
-    // 관리자 통계는 visitorEvents를 기준으로 집계하므로 dailyStats 증가 실패와 분리합니다.
-    localStorage.setItem(storageKey, "1");
-    try {
-      await statsRef.set({ visitors: firebase.firestore.FieldValue.increment(1) }, { merge: true });
-    } catch (statsError) {
-      console.warn("오늘 방문자 합계 증가는 건너뜁니다.", statsError);
-    }
-  } catch (error) {
-    // 이미 같은 방문 이벤트가 있으면 재집계하지 않습니다.
-    if (error?.code === "already-exists" || error?.code === "permission-denied") localStorage.setItem(storageKey, "1");
-    else console.warn("오늘 방문자 집계를 건너뜁니다.", error);
-  }
-}
-
-
-async function recordDailyPostView(postId) {
-  if (!database || !postId || isAdmin || isLikelyBot()) return;
-  const dateKey = getKoreaDateKey();
-  const ref = database.collection("dailyStats").doc(dateKey);
-
-  try {
-    await ref.set({
-      postViews: {
-        [postId]: firebase.firestore.FieldValue.increment(1)
-      }
-    }, { merge: true });
-  } catch (error) {
-    console.warn("매물별 날짜 조회수 기록을 건너뜁니다.", error);
-  }
-}
-
 async function openPostWithDailyView(event, postId, href) {
   if (isAdmin) return;
   // 조회수는 상세 페이지(post.js)에서 1회만 기록합니다.
@@ -538,7 +451,9 @@ async function loadAdminTodayStats() {
   // 오늘 방문자 수: 방문 상세(visitorEvents)를 기준으로 집계
   try {
     const visitsSnap = await database.collection("visitorEvents").where("dateKey", "==", dateKey).get();
-    adminTodayVisitors.textContent = String(visitsSnap.size || 0);
+    const metrics = await database.collection("visitMetrics").where("dateKey", "==", dateKey).get();
+    const summary = window.realtyshAnalytics?.summarize(metrics.docs.map(doc => doc.data()));
+    adminTodayVisitors.textContent = String(metrics.size ? summary?.unique || 0 : visitsSnap.size || 0);
   } catch (error) {
     console.warn("오늘 방문자 수를 불러오지 못했습니다.", error);
     adminTodayVisitors.textContent = "확인 실패";
@@ -600,11 +515,12 @@ async function loadStatsForDate(dateKey) {
   statsSummary.replaceChildren(); statsList.replaceChildren(); if (statsVisits) statsVisits.replaceChildren(); if (statsSearches) statsSearches.replaceChildren();
   try {
     const range = getKoreaDateRange(dateKey);
-    const [statsSnap, commentsSnap, visitsSnap, searchesSnap] = await Promise.all([
+    const [statsSnap, commentsSnap, visitsSnap, searchesSnap, metricsSnap] = await Promise.all([
       database.collection("dailyStats").doc(dateKey).get(),
       database.collectionGroup("comments").where("createdAt", ">=", range.start).where("createdAt", "<", range.end).get(),
       database.collection("visitorEvents").where("dateKey", "==", dateKey).get(),
-      database.collection("searchEvents").where("dateKey", "==", dateKey).get()
+      database.collection("searchEvents").where("dateKey", "==", dateKey).get(),
+      database.collection("visitMetrics").where("dateKey", "==", dateKey).get()
     ]);
     const data = statsSnap.exists ? statsSnap.data() : {};
     // 방문 상세(visitorEvents)를 방문자 수의 기준으로 사용합니다.
@@ -613,6 +529,20 @@ async function loadStatsForDate(dateKey) {
     const comments = commentsSnap.size || 0;
     const dailyViews = extractDailyPostViews(data);
     const cards = [["방문자", visitors + "명"], ["댓글", comments + "개"], ["매물 조회", dailyViews.reduce((s,x)=>s+x.views,0) + "회"]];
+    if (metricsSnap.size) {
+      const m = window.realtyshAnalytics.summarize(metricsSnap.docs.map(doc => doc.data()));
+      cards[0] = ["기존 방식 방문", visitors + "건"];
+      cards.push(["활동 확인 방문", m.confirmed + "회"], ["첫 브라우저 방문", m.unique + "회"],
+        ["재방문", m.repeat + "회"], ["자동접속 의심", m.suspected + "회"], ["활동 미확인", m.unconfirmed + "회"],
+        ["평균 체류", m.measured ? Math.round(m.elapsed/m.measured/1000) + "초" : "—"],
+        ["5초 이내 이탈", m.short + " / " + m.measured + "회"], ["지도 핀 클릭", m.pin + "회"],
+        ["상세 열람", m.detail + "회"], ["전화 클릭", m.phone + "회"], ["채팅 버튼 클릭", m.chat + "회"],
+        ["채팅창 열림 (위젯 포함)", m.messenger + "회"], ["네이버 유료 태그", (m.sources["naver-paid"] || 0) + "회"],
+        ["네이버 일반검색 추정", (m.sources["naver-organic"] || 0) + "회"], ["네이버 기타·미분류",
+          ((m.sources["naver-referral"] || 0)+(m.sources["naver-unknown"] || 0)) + "회"]);
+      const terms = Object.entries(m.keywords).sort((a,b) => b[1]-a[1]).map(([term,count]) => term + " " + count + "회");
+      if (terms.length) cards.push(["네이버 유입 검색어", terms.join(", ")]);
+    }
     cards.forEach(([label,value]) => {
       const card=document.createElement("div"); card.className="stats-summary-card";
       const small=document.createElement("small"); small.textContent=label;
@@ -647,7 +577,7 @@ async function loadStatsForDate(dateKey) {
           time.textContent=visit.createdAt?.toDate ? visit.createdAt.toDate().toLocaleTimeString("ko-KR", {timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "시간 확인 중";
           const source=document.createElement("span"); source.textContent=visit.source || "기타";
           const device=document.createElement("span"); device.textContent=visit.device || "-";
-          const path=document.createElement("code"); path.textContent=visit.landingPath || "/";
+          const path=document.createElement("code"); path.textContent=String(visit.landingPath || "/").split(/[?#]/)[0];
           const ref=document.createElement("small"); ref.textContent=visit.referrerHost ? `유입: ${visit.referrerHost}` : "유입: 직접접속";
           row.append(time,source,device,path,ref); statsVisits.append(row);
         });
@@ -657,7 +587,7 @@ async function loadStatsForDate(dateKey) {
       const grouped = new Map();
       searchesSnap.docs.forEach(doc => {
         const item = doc.data();
-        const keyword = String(item.keyword || "").trim();
+        const keyword = window.realtyshAnalytics?.safeKeyword(item.keyword);
         if (!keyword) return;
         const current = grouped.get(keyword) || { count: 0, latest: null };
         current.count += 1;
@@ -714,7 +644,7 @@ function connectAdminAuth() {
       }
     }
     updateAdminControls();
-    if (!isAdmin) recordTodayVisit();
+    window.realtyshAnalytics?.start(database, () => !isAdmin);
   });
 }
 
@@ -837,7 +767,7 @@ async function waitForSearchDatabase(timeoutMs = 8000) {
 }
 
 async function recordSearchKeyword(keyword) {
-  const clean = String(keyword || "").trim().replace(/\s+/g, " ").slice(0, 100);
+  const clean = window.realtyshAnalytics?.safeKeyword(keyword);
   if (!clean) return false;
 
   // Firebase 초기화가 늦는 휴대폰에서도 검색 기록이 빠지지 않도록 기다립니다.
@@ -867,7 +797,7 @@ async function recordSearchKeyword(keyword) {
     try {
       await db.collection("searchEvents").add(payload);
       try { sessionStorage.setItem(dedupeKey, JSON.stringify({ keyword: clean, time: now })); } catch {}
-      console.info("검색어 통계 저장 완료:", clean);
+
       return true;
     } catch (error) {
       lastError = error;

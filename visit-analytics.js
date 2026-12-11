@@ -1,0 +1,165 @@
+(function () {
+  "use strict";
+  const propertyWords = /현진|부동산|공인중개사|시흥|신천|대야|은행|매화|방산|롯데캐슬|시그니처|센트럴|푸르지오|호반|에피트|아파트|분양권|다세대|빌라|상가|공장|창고|토지|매물|매매|전세|월세|임대|직거래|급매|시세|역세권|역|동/g;
+  const sessionGap = 30 * 60 * 1000;
+  const dateKey = time => new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Seoul"}).format(new Date(time));
+
+  function safeKeyword(value) {
+    const phrase = String(value ?? "").normalize("NFC").trim().replace(/\s+/g," ");
+    if (!phrase || phrase.length > 40 || phrase.replace(propertyWords, "").trim()) return "";
+    return phrase;
+  }
+
+  function attribution(url, referrer) {
+    const query = new URL(url).searchParams;
+    let host = "";
+    try { host = new URL(referrer).hostname; } catch {}
+    const naverSearch = /^(?:[^.]+\.)*search\.naver\.com$/i.test(host);
+    const naver = /^(?:[^.]+\.)*naver\.com$/i.test(host);
+    const medium = query.get("utm_medium") || "";
+    const paid = query.has("n_ad") || query.has("n_ad_group") || query.has("n_media") || query.has("n_campaign_type")
+      || (/^naver$/i.test(query.get("utm_source") || "") && /^(cpc|ppc|paidsearch)$/i.test(medium))
+      || /(?:^|\|)tr=sa(?:\||$)/.test(query.get("NaPm") || "");
+    let term = query.get("n_query") || "";
+    if (/%[A-Fa-f0-9]{2}/.test(term)) {
+      try { term = decodeURIComponent(term); } catch { term = ""; }
+    }
+    return {
+      source: paid ? "naver-paid" : query.has("n_query") ? "naver-unknown" : naverSearch ? "naver-organic" :
+        naver ? "naver-referral" : referrer && new URL(url).hostname !== host ? "other" : "direct",
+      keyword: safeKeyword(term)
+    };
+  }
+
+  function summarize(events) {
+    const visits = new Map();
+    for (const e of events) {
+      const visit = visits.get(e.session) || {ms:0, contact:{pin:0, detail:0, phone:0, chat:0, messenger:0}};
+      visit.ms = Math.max(visit.ms,e.ms || 0);
+      visit.bot ||= e.kind === "bot";
+      visit.confirmed ||= e.kind === "interaction";
+      visit.ended ||= e.kind === "end";
+      if (e.kind === "visit" || e.kind === "bot") visit.entry = e;
+      if (Object.hasOwn(visit.contact,e.kind)) visit.contact[e.kind]++;
+      visits.set(e.session,visit);
+    }
+    const result = {confirmed:0, unique:0, repeat:0, suspected:0, unconfirmed:0, short:0, measured:0, elapsed:0,
+      pin:0, detail:0, phone:0, chat:0, messenger:0, sources:{}, keywords:{}};
+    for (const visit of visits.values()) {
+      if (visit.bot) { result.suspected++; continue; }
+      if (visit.confirmed) {
+        result.confirmed++;
+        if (visit.entry) result[visit.entry.repeat ? "repeat" : "unique"]++;
+      } else result.unconfirmed++;
+      if (visit.ended) {
+        result.measured++;
+        result.elapsed += visit.ms;
+        if (visit.ms <= 5000) result.short++;
+      }
+      for (const [key,count] of Object.entries(visit.contact)) result[key] += count;
+      if (visit.entry?.source) {
+        const source = visit.entry.source;
+        result.sources[source] = (result.sources[source] || 0)+1;
+        if (visit.entry.keyword) {
+          const term = visit.entry.keyword;
+          result.keywords[term] = (result.keywords[term] || 0)+1;
+        }
+      }
+    }
+    return result;
+  }
+
+  function suspected() {
+    return navigator.webdriver || /bot|crawler|spider|slurp|preview|kakaotalk-scrap|yeti/i.test(navigator.userAgent);
+  }
+  let active;
+  function start(db, enabled) {
+    if (active || !enabled() || !globalThis.crypto?.randomUUID) return;
+    const now = Date.now();
+    const day = dateKey(now);
+    const bot = suspected();
+    const sessionKey = "realtysh-analytics-session";
+    let prior = null;
+    if (!bot) {
+      try {
+        prior = JSON.parse(sessionStorage.getItem(sessionKey));
+        localStorage.removeItem("hyunjin-anon-visitor-id");
+      } catch {}
+    }
+    if (prior?.day !== day || now-prior.last >= sessionGap) prior = null;
+    const id = prior?.id || crypto.randomUUID();
+    const baseMs = prior?.ms || 0;
+    let foregroundMs = 0;
+    let visibleSince = document.hidden ? null : performance.now();
+    let confirmed = Boolean(prior?.confirmed);
+    const elapsed = () => Math.min(86400000, Math.round(baseMs+foregroundMs+
+      (visibleSince === null ? 0 : performance.now()-visibleSince)));
+    function remember() {
+      try { sessionStorage.setItem(sessionKey,JSON.stringify({id,day,ms:elapsed(),last:Date.now(),confirmed})); } catch {}
+    }
+    function send(kind, extra = {}) {
+      if (!enabled()) return;
+      const projectId = window.REALTYSH_FIREBASE_CONFIG?.projectId;
+      if (kind === "end" && projectId && /^[a-z0-9-]+$/.test(projectId)) {
+        const root = `projects/${projectId}/databases/(default)/documents`;
+        const write = {update:{name:`${root}/visitMetrics/${crypto.randomUUID()}`,fields:{
+          dateKey:{stringValue:day},session:{stringValue:id},kind:{stringValue:kind},
+          ms:{integerValue:String(elapsed())}
+        }},currentDocument:{exists:false},updateTransforms:[{fieldPath:"createdAt",setToServerValue:"REQUEST_TIME"}]};
+        fetch(`https://firestore.googleapis.com/v1/${root}:commit`,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify({writes:[write]}),keepalive:true}).catch(() => {});
+        return;
+      }
+      const payload = {dateKey:day,session:id,kind,ms:elapsed(),...extra,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+      db.collection("visitMetrics").add(payload).catch(() => {});
+    }
+    let repeat = false;
+    if (!prior && !bot) {
+      try {
+        repeat = localStorage.getItem("realtysh-seen-day") === day;
+        localStorage.setItem("realtysh-seen-day",day);
+      } catch {}
+    }
+    active = {send:bot ? () => {} : send};
+    if (bot) { send("bot",attribution(location.href,document.referrer)); return; }
+    if (!prior) send("visit",{...attribution(location.href,document.referrer),repeat});
+    remember();
+
+    function interact(event) {
+      if (!event.isTrusted || confirmed || !enabled()) return;
+      confirmed = true;
+      send("interaction");
+      remember();
+    }
+    document.addEventListener("pointerdown",interact,true);
+    document.addEventListener("keydown",interact,true);
+    document.addEventListener("click",event => {
+      if (!event.isTrusted) return;
+      interact(event);
+      if (event.target.closest?.('a[href^="tel:"]')) send("phone");
+      if (event.target.closest?.("[data-map-group-kind]")) send("pin");
+      if (event.target.closest?.(".hyunjin-card-call")) send("chat");
+    },true);
+    document.addEventListener("visibilitychange",() => {
+      if (document.hidden && visibleSince !== null) {
+        foregroundMs += performance.now()-visibleSince;
+        visibleSince = null;
+        remember();
+        send("end");
+      } else if (!document.hidden && visibleSince === null) {
+        visibleSince = performance.now();
+      }
+    });
+    window.addEventListener("pagehide",() => {
+      remember();
+      if (!document.hidden) send("end");
+    });
+    window.setInterval(() => {
+      if (!document.hidden) { remember(); send("checkpoint"); }
+    },30000);
+    if (typeof window.ChannelIO === "function") window.ChannelIO("onShowMessenger",() => send("messenger"));
+  }
+  const api = {safeKeyword,attribution,summarize,start,suspected,detail:() => active?.send("detail")};
+  if (typeof module === "object") module.exports = api;
+  else window.realtyshAnalytics = api;
+})();
