@@ -11,7 +11,12 @@
     document.head.appendChild(s);
   }
   if(document.readyState==='complete')load();else w.addEventListener('load',load,{once:true});
-  ch('boot',{'hideChannelButtonOnBoot':true,'pluginKey':'e87d2abb-a5aa-4546-aec0-9cd34c417709'}, function(error){if(!error)w.ChannelIO("hidePopup");});
+  w.realtyshChannelStatus = "loading";
+  ch('boot',{'hideChannelButtonOnBoot':true,'pluginKey':'e87d2abb-a5aa-4546-aec0-9cd34c417709'}, function(error){
+    w.realtyshChannelStatus = error ? "unavailable" : "ready";
+    if(!error)w.ChannelIO("hidePopup");
+    w.dispatchEvent(new Event("realtysh:channel-status"));
+  });
 })();
 
 
@@ -45,17 +50,63 @@
   label.textContent = "어떤 상담이 필요하세요?";
   dialog.append(label);
   let listing = "";
+
   let context = "";
-  function openChat(question) {
-    const draft = [context, question].filter(Boolean).join("\n\n");
-    dialog.close();
+  let pendingDraft;
+  let openTimer;
+  const fallback = document.createElement("div");
+  fallback.hidden = true;
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const copyText = document.createElement("textarea");
+  copyText.readOnly = true;
+  copyText.rows = 6;
+  copyText.setAttribute("aria-label", "문의 초안");
+  const call = document.createElement("a");
+  call.href = "tel:01036641861";
+  call.textContent = "전화 상담으로 연결";
+  fallback.append(status, copyText, call);
+  function showFallback(draft) {
+    pendingDraft = undefined;
+    clearTimeout(openTimer);
+    status.textContent = "채팅 연결이 지연되거나 일시적으로 이용할 수 없습니다.";
+    copyText.value = draft;
+    copyText.hidden = !draft;
+    fallback.hidden = false;
+    if (!dialog.open) dialog.showModal();
+  }
+  function sendDraft(draft) {
+    pendingDraft = undefined;
     window.ChannelIO("openChat", undefined, draft || undefined);
   }
+  window.addEventListener("realtysh:channel-status", () => {
+    if (pendingDraft === undefined) return;
+    if (window.realtyshChannelStatus === "ready") sendDraft(pendingDraft);
+    else showFallback(pendingDraft);
+  });
+
+  function openChat(question) {
+    const draft = [context, question].filter(Boolean).join("\n\n");
+
+    clearTimeout(openTimer);
+    if (window.realtyshChannelStatus === "unavailable") {
+      showFallback(draft);
+      return;
+    }
+    dialog.close();
+    openTimer = setTimeout(() => {
+      if (!document.body.classList.contains("consult-messenger-open")) showFallback(draft);
+    }, 6000);
+    if (window.realtyshChannelStatus === "loading") pendingDraft = draft;
+    else sendDraft(draft);
+
+  }
   for (const question of questions) dialog.append(button(question, "consult-question", () => openChat(question)));
-  dialog.append(button("직접 입력", "consult-question", () => openChat("")),
+  dialog.append(fallback, button("직접 입력", "consult-question", () => openChat("")),
     button("닫기", "consult-close", () => dialog.close()));
   function entry(text, placement) {
     const item = button(text, "consult-chat", () => {
+      fallback.hidden = true;
       context = placement === "listing" ? listing : "";
       dialog.showModal();
     });
@@ -98,6 +149,8 @@
   }
   window.ChannelIO("onShowMessenger", () => {
     if (document.body.classList.contains("consult-messenger-open")) return;
+    clearTimeout(openTimer);
+    if (dialog.open) dialog.close();
     document.body.classList.add("consult-messenger-open");
     window.realtyshAnalytics?.messenger();
   });

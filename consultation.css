@@ -33,3 +33,6 @@
   .consult-dock a { display: grid; place-items: center; background: #087a46; color: white; text-decoration: none; }
   .consult-messenger-open .consult-dock, .consult-messenger-open .market-contact { visibility: hidden; }
 }
+
+.consult-dialog textarea { box-sizing: border-box; width: 100%; }
+.consult-dialog a[href^="tel:"] { display: inline-block; padding: 10px 0; color: #087a46; font-weight: 800; }
