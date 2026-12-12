@@ -1,0 +1,71 @@
+// Stage the public site from an explicit allowlist. Never deploy from the checkout root.
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = fs.realpathSync(path.resolve(__dirname, "../.."));
+const cache = path.join(root, ".firebase");
+const target = path.join(cache, "hosting-public");
+const rootFiles = [
+  "index.html",
+  "post.html",
+  "news.html",
+  "favicon.png",
+  "hyunjin-logo.png",
+  "styles.css",
+  "posts.css",
+  "news.css",
+  "consultation.css",
+  "firebase-config.js",
+  "script.js",
+  "post.js",
+  "news.js",
+  "notice.js",
+  "naver-import.js",
+  "naver-listings.json",
+  "listing-privacy.js",
+  "visit-analytics.js",
+  "market-map.js",
+  "channel-chat.js",
+  "robots.txt",
+  "sitemap.xml",
+  "rss.xml",
+  "naver67821871de9a89c332917067e316e832.html",
+  "google406b1ef14534d6cc.html"
+];
+
+function directoryAt(name, create = false) {
+  if (create && !fs.existsSync(name)) fs.mkdirSync(name);
+  const info = fs.lstatSync(name);
+  if (!info.isDirectory() || info.isSymbolicLink() || fs.realpathSync(name) !== name) {
+    throw new Error("Expected a local directory: " + path.relative(root, name));
+  }
+}
+function regularFile(name) {
+  const info = fs.lstatSync(name);
+  if (!info.isFile() || info.isSymbolicLink()) {
+    throw new Error("Expected a regular file: " + path.relative(root, name));
+  }
+}
+
+function stage() {
+  const posts = path.join(root, "posts");
+  directoryAt(posts);
+  const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
+  const postNames = [...new Set([...sitemap.matchAll(/<loc>https:\/\/realtysh\.com\/posts\/([A-Za-z0-9_-]+\.html)<\/loc>/g)]
+    .map((item) => item[1]))];
+  const names = [...rootFiles, ...postNames.map((name) => "posts/" + name)];
+  for (const name of names) regularFile(path.join(root, name));
+  if (!postNames.length) throw new Error("No generated public listing pages.");
+  directoryAt(cache, true);
+  if (fs.existsSync(target)) {
+    directoryAt(target);
+    fs.rmSync(target, { recursive: true });
+  }
+  fs.mkdirSync(target);
+  fs.mkdirSync(path.join(target, "posts"));
+  for (const name of names) fs.copyFileSync(path.join(root, name), path.join(target, name), fs.constants.COPYFILE_EXCL);
+  console.log("Prepared " + names.length + " allowlisted Hosting files.");
+}
+
+stage();

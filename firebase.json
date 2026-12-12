@@ -4,7 +4,7 @@
   },
   "hosting": {
     "site": "realtysh-51b01",
-    "public": ".",
+    "public": ".firebase/hosting-public",
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -12,7 +12,11 @@
       "_github/**",
       "index_backup_*.html",
       "script_backup_*.js",
-      "*.zip"
+      "*.zip",
+      "**/realtysh_data*.txt",
+      "**/매물검수_v*.txt",
+      "**/건축공통_v*.json",
+      "**/*비밀메모*"
     ],
     "headers": [
       {
@@ -55,7 +59,8 @@
     "predeploy": [
       "node .github/scripts/check-hosting-source.js",
       "node generate-seo.js",
-      "node .github/scripts/check-hosting-source.js"
+      "node .github/scripts/check-hosting-source.js",
+      "node .github/scripts/stage-hosting.js"
     ]
   }
 }

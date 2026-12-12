@@ -1,0 +1,12 @@
+# Local working data and build output. Never commit internal records or backups.
+/realtysh_data*.txt
+/매물검수_v*.txt
+/건축공통_v*.json
+/.codex-attachments/
+/.firebase/
+/backup/
+/backups/
+/*.bak
+/*.zip
+/firebase-debug*.log
+/*비밀메모*
