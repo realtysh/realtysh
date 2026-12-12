@@ -1055,7 +1055,7 @@ brokerTablePreview.addEventListener("input", (event) => {
   currentBrokerTable[Number(cell.dataset.row)][Number(cell.dataset.column)] = cell.textContent;
 });
 
-const legalManagedLabels = new Set(["입주일 협의","현황 출입","건축물대장 표제부",
+const legalManagedLabels = new Set(["입주일 협의","준공인가일","현황 출입","건축물대장 표제부",
   "면적","건축물 용도","총 층수","해당 층","사용승인일 등","방 수","욕실 수","입주 가능일","주차대수","관리비","방향",
   "관리비 세부내역","지목","용도지역","도로접면","토지면적","건물면적","공장·창고 사양",
   "분양 대상 종류","단지·사업명","입주 예정","분양가","프리미엄 P","동·호/층 정보"
@@ -1096,9 +1096,14 @@ function fillLegalFieldsFromTable(table) {
   const residential={buildingUse:"건축물 용도",totalFloors:"총 층수",currentFloor:"해당 층",approvalDate:"사용승인일 등",roomCount:"방 수",bathroomCount:"욕실 수",moveInDate:"입주 가능일",parking:"주차대수",managementFee:"관리비",managementFeeDetails:"관리비 세부내역"};
   const nonres={nonresBuildingUse:"건축물 용도",nonresTotalFloors:"총 층수",nonresCurrentFloor:"해당 층",nonresActualAccess:"현황 출입",nonresCoverFloorNote:"건축물대장 표제부",nonresApprovalDate:"사용승인일 등",nonresRoomCount:"방 수",nonresBathroomCount:"욕실 수",nonresMoveInDate:"입주 가능일",nonresParking:"주차대수",nonresManagementFee:"관리비"};
   [residential,nonres].forEach(m=>Object.entries(m).forEach(([name,label])=>{const f=postForm.elements.namedItem(name);if(f)f.value=tableValue(table,label);}));
+  const eungyeFirstLease = isEungyeFirstLease(new FormData(postForm));
+  const constructionApproval = tableValue(table,"준공인가일");
+  const approvalField = postForm.elements.namedItem("approvalDate");
+  if(eungyeFirstLease && approvalField && !approvalField.value && /^\d{4}-\d{2}-\d{2}$/.test(constructionApproval)) approvalField.value = `준공인가일 ${constructionApproval}`;
   for (const [dateField, flagField] of [["moveInDate","moveInNegotiable"],["nonresMoveInDate","nonresMoveInNegotiable"]]) {
     const dateInput=postForm.elements.namedItem(dateField), flag=postForm.elements.namedItem(flagField);
-    const move=parseListingMoveIn(tableValue(table,"입주 가능일"));
+    const moveText=tableValue(table,"입주 가능일");
+    const move=eungyeFirstLease && dateField==="moveInDate" && moveText===EUNGYE_MOVE_TEXT ? { value: EUNGYE_MOVE_TEXT, negotiable: true } : parseListingMoveIn(moveText);
     if(dateInput && move) dateInput.value=move.value;
     if(flag) flag.checked=move?.negotiable===true || tableValue(table,"입주일 협의")==="가능";
   }
@@ -1138,6 +1143,14 @@ function parseListingMoveIn(value) {
   if (negotiable && /^(?:18|19|20|21)\d{2}년\s*(?:0?[1-9]|1[0-2])월\s*(?:초순|중순|하순)$/.test(date))
     return { value: date, negotiable };
   return null;
+}
+
+const EUNGYE_MOVE_TEXT = "첫 입주, 일정 협의";
+function isEungyeFirstLease(fd) {
+  const read = key => String(fd.get(key) || "").trim();
+  return read("propertyType")==="apartment" && read("dealType")==="lease"
+    && /은계\s*에피트/.test(`${read("title")} ${read("location")}`)
+    && /(?:은행동\s*699(?![\d-])|시흥대로\s*1074번길\s*16(?![\d-]))/.test(read("location"));
 }
 
 const JETTY_ACCESS_TEXT = "현황상 1층(지상에서 바로 출입)";
@@ -1208,18 +1221,16 @@ function validateLegalAd(fd) {
   if(exclusive && supply && Number(exclusive[1].replace(/,/g,""))>Number(supply[1].replace(/,/g,""))) return "전용면적이 공급면적보다 큽니다.";
   const moveField=group==="residential"?"moveInDate":"nonresMoveInDate";
   const moveFlag=group==="residential"?"moveInNegotiable":"nonresMoveInNegotiable";
-  const move=parseListingMoveIn(read(moveField));
+  const firstEungyeMove=isEungyeFirstLease(fd) && read(moveField)===EUNGYE_MOVE_TEXT;
+  const move=firstEungyeMove ? { value: EUNGYE_MOVE_TEXT, negotiable: true } : parseListingMoveIn(read(moveField));
   if(!move) return "입주 가능일은 즉시입주 또는 실제 날짜로 입력해 주세요.";
   fd.set(moveField, move.value);
   if(move.negotiable) fd.set(moveFlag, "on");
   if(group==="residential"){
     const fee=read("managementFee");
     const feeDetails=read("managementFeeDetails");
-    const eungyeFirstLease = type==="apartment" && read("dealType")==="lease"
-      && /은계\s*에피트/.test(`${read("title")} ${read("location")}`)
-      && /(?:은행동\s*699(?![\d-])|시흥대로\s*1074번길\s*16(?![\d-]))/.test(read("location"));
     if(fee==="입주 전으로 미확정"){
-      if(!eungyeFirstLease || !/입주\s*전/.test(feeDetails) || !/미\s*(?:확정|정|부과)/.test(feeDetails))
+      if(!isEungyeFirstLease(fd) || !/입주\s*전/.test(feeDetails) || !/미\s*(?:확정|정|부과)/.test(feeDetails))
         return "은계 에피트 첫 입주 전 관리비 미확정 사유를 확인해 주세요.";
     }else if(fee==="확인 불가"){
       if(!/신축|첫\s*입주/.test(feeDetails) || !/확인\s*(?:불가|어려)|미\s*(?:정|부과)/.test(feeDetails))
@@ -1238,7 +1249,8 @@ function buildLegalRows(fd) {
   else if(group==="presale") rows.push(["분양 대상 종류",fd.get("presaleUse")||""],["단지·사업명",fd.get("complexName")||""],["입주 예정",fd.get("expectedMoveIn")||""],["분양가",fd.get("salePrice")||""],["프리미엄 P",fd.get("premium")||""],["동·호/층 정보",fd.get("unitInfo")||""],["총 층수",fd.get("presaleTotalFloors")||""],["방향",(fd.get("presaleDirection")||"") ? `${fd.get("presaleDirection")} (${fd.get("presaleDirectionBasis")||"기준 미입력"})` : ""],["방 수",fd.get("presaleRoomCount")||""],["욕실 수",fd.get("presaleBathroomCount")||""],["주차대수",fd.get("presaleParking")||""],["관리비",fd.get("presaleManagementFee")||""]);
   else {
     const pre=group==="residential"?"":"nonres"; const get=n=>fd.get(pre+n)||"";
-    rows.push(["건축물 용도",get(group==="residential"?"buildingUse":"BuildingUse")],["총 층수",get(group==="residential"?"totalFloors":"TotalFloors")],["해당 층",get(group==="residential"?"currentFloor":"CurrentFloor")],["사용승인일 등",get(group==="residential"?"approvalDate":"ApprovalDate")],["방 수",get(group==="residential"?"roomCount":"RoomCount")],["욕실 수",get(group==="residential"?"bathroomCount":"BathroomCount")],["입주 가능일",get(group==="residential"?"moveInDate":"MoveInDate")],["주차대수",get(group==="residential"?"parking":"Parking")],["관리비",get(group==="residential"?"managementFee":"ManagementFee")],...(group==="residential" && (fd.get("managementFeeDetails")||"").trim() ? [["관리비 세부내역",fd.get("managementFeeDetails")]] : []),["방향",`${get(group==="residential"?"direction":"Direction")} (${get(group==="residential"?"directionBasis":"DirectionBasis")})`]);
+    const constructionApproval=isEungyeFirstLease(fd) && /^준공인가일 (\d{4}-\d{2}-\d{2})$/.exec(get("approvalDate"));
+    rows.push(["건축물 용도",get(group==="residential"?"buildingUse":"BuildingUse")],["총 층수",get(group==="residential"?"totalFloors":"TotalFloors")],["해당 층",get(group==="residential"?"currentFloor":"CurrentFloor")],constructionApproval ? ["준공인가일",constructionApproval[1]] : ["사용승인일 등",get(group==="residential"?"approvalDate":"ApprovalDate")],["방 수",get(group==="residential"?"roomCount":"RoomCount")],["욕실 수",get(group==="residential"?"bathroomCount":"BathroomCount")],["입주 가능일",get(group==="residential"?"moveInDate":"MoveInDate")],["주차대수",get(group==="residential"?"parking":"Parking")],["관리비",get(group==="residential"?"managementFee":"ManagementFee")],...(group==="residential" && (fd.get("managementFeeDetails")||"").trim() ? [["관리비 세부내역",fd.get("managementFeeDetails")]] : []),["방향",`${get(group==="residential"?"direction":"Direction")} (${get(group==="residential"?"directionBasis":"DirectionBasis")})`]);
     if(fd.get(group==="residential"?"moveInNegotiable":"nonresMoveInNegotiable")) rows.push(["입주일 협의","가능"]);
     if(group==="warehouse") { const sa=fd.get("siteArea")||"", ba=fd.get("buildingArea")||""; rows.push(["토지면적",sa],["건물면적",ba],["공장·창고 사양",fd.get("factorySpecs")||""]); }
   }
