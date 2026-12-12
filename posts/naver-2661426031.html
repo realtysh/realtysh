@@ -19,15 +19,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=__BUILD_ID__">
-<link rel="stylesheet" href="posts.css?v=__BUILD_ID__">
+<link rel="stylesheet" href="styles.css?v=listing-fields-1">
+<link rel="stylesheet" href="posts.css?v=listing-fields-1">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
 <script src="firebase-config.js?v=__BUILD_ID__" defer></script>
 <script src="../visit-analytics.js?v=2" defer></script>
-<script src="../channel-chat.js?v=20261211-2" defer></script>
-<script src="../post.js?v=__BUILD_ID__" defer></script>
+<script src="../channel-chat.js?v=20261212-detail" defer></script>
+<script src="../listing-privacy.js?v=2" defer></script>
+<script src="../post.js?v=listing-fields-1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -36,12 +37,12 @@
 <a class="post-back-link" href="index.html#homes">← 게시글 목록으로</a>
 <p class="post-page-status" id="post-page-status" role="status" aria-live="polite" hidden>게시글을 불러오는 중입니다.</p>
 <article class="post-detail" id="post-detail">
-<div class="post-detail-heading"><div class="detail-tags" id="post-detail-tags"><span>아파트</span><span>매매</span></div><h1 id="post-detail-title">서해 7층 아파트 매매</h1><p class="post-detail-price" id="post-detail-price">13,500만원</p><div class="hyunjin-detail-actions"><a class="hyunjin-action-call" href="tel:01036641861">☎ 이 매물 전화 상담하기 <small>010-3664-1861</small></a><a class="hyunjin-action-sell" href="index.html#inquiry">▤ 분양권·매물 접수</a></div><p class="post-detail-location" id="post-detail-location">경기도 시흥시 비둘기공원7길 19 (대야동, 서해아파트) 105동</p><p class="post-detail-views" id="post-detail-views"></p><div class="post-owner-actions admin-only" id="post-owner-actions" hidden><a class="post-edit-link" id="post-edit-link" href="index.html">수정</a><button class="post-delete-button" id="post-delete-button" type="button">삭제</button></div></div>
+<div class="post-detail-heading"><div class="detail-tags" id="post-detail-tags"><span>아파트</span><span>매매</span></div><h1 id="post-detail-title">서해 7층 아파트 매매</h1><p class="post-detail-price" id="post-detail-price">13,500만원</p><p class="post-detail-feature" id="post-detail-feature" hidden></p><div class="hyunjin-detail-actions post-detail-actions" id="post-detail-actions" hidden><a class="hyunjin-action-sell" id="post-presale-inquiry" href="index.html#inquiry" hidden>▤ 분양권·매물 접수</a></div><p class="post-detail-location" id="post-detail-location">경기도 시흥시 비둘기공원7길 19 (대야동, 서해아파트) 105동</p><p class="post-detail-views" id="post-detail-views"></p><div class="post-owner-actions admin-only" id="post-owner-actions" hidden><a class="post-edit-link" id="post-edit-link" href="index.html">수정</a><button class="post-delete-button" id="post-delete-button" type="button">삭제</button></div></div>
 <section class="post-property-table-section" id="post-property-table-section" aria-labelledby="post-property-table-title"><p class="eyebrow">PROPERTY DETAILS</p><h2 id="post-property-table-title">매물 주요정보</h2><div class="property-table-scroll"><table class="property-info-table"><tbody id="post-property-table"><tr><th>면적</th><td>전용 26.57㎡ / 공급 39.68㎡</td></tr><tr><th>건축물 용도</th><td>공동주택(아파트)</td></tr><tr><th>총 층수</th><td>15층</td></tr><tr><th>해당 층</th><td>7층</td></tr><tr><th>사용승인일 등</th><td>1997-11-14</td></tr><tr><th>방 수</th><td>1개</td></tr><tr><th>욕실 수</th><td>1개</td></tr><tr><th>입주 가능일</th><td>2027-10-31 이후 (협의 가능)</td></tr><tr><th>주차대수</th><td>단지 전체 637대</td></tr><tr><th>관리비</th><td>월 80,000원</td></tr><tr><th>관리비 세부내역</th><td>관리규약에 따라 부과 · 최근 3개월 평균 · 공용관리비 및 수도료 포함</td></tr><tr><th>방향</th><td>남동향 (거실 기준)</td></tr></tbody></table></div></section>
+<section class="post-description" id="post-description-section"><h2>매물설명</h2><p id="post-detail-description">서해 아파트 매매입니다. 입주 가능일은 2027-10-31 이후 (협의 가능)입니다.</p></section>
 <section class="post-property-table-section broker-table-section" id="broker-table-section" aria-labelledby="broker-table-title" hidden><p class="eyebrow">BROKER DETAILS</p><h2 id="broker-table-title">중개사무소 정보</h2><div class="property-table-scroll"><table class="property-info-table"><tbody id="post-broker-table"></tbody></table></div></section>
 <figure class="post-info-image" id="post-info-image-container" hidden><img id="post-info-image" alt="매물정보표 이미지" loading="lazy"></figure>
 <div class="post-photo-gallery" id="post-photo-gallery"></div>
-<section class="post-description"><p class="eyebrow">PROPERTY STORY</p><h2>매물 상세 설명</h2><p id="post-detail-description">서해 아파트 매매입니다. 입주 가능일은 2027-10-31 이후 (협의 가능)입니다.</p></section>
 <section class="post-video-section" id="post-video-section" hidden><p class="eyebrow">VIDEO TOUR</p><h2>영상으로 둘러보기</h2><div class="post-video-frame"><iframe id="post-video" title="매물 소개 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div></section>
 </article>
 <section class="comments-section" id="comments-section" aria-labelledby="comments-title" hidden><div class="comments-heading"><p class="eyebrow">YOUR THOUGHTS</p><h2 id="comments-title">문의 및 댓글</h2><p>일반 댓글은 공개되며, 비밀댓글은 관리자만 확인할 수 있습니다.</p></div><form class="comment-form" id="comment-form"><label class="post-field"><span>댓글</span><textarea name="message" required maxlength="1000" rows="4" placeholder="매물에 대해 궁금한 점을 남겨주세요."></textarea></label><label class="comment-secret-toggle"><input name="isSecret" type="checkbox"><span>비밀댓글 (관리자만 확인)</span></label><p class="comment-form-status" id="comment-form-status" role="status" aria-live="polite"></p><button class="form-submit" id="comment-submit" type="submit">댓글 등록</button></form><p class="comments-status" id="comments-status" role="status" aria-live="polite">댓글을 불러오는 중입니다.</p><ol class="comment-list" id="comment-list"></ol><div class="private-comments" id="private-comments" hidden><h3>비밀댓글 <span class="admin-only" id="private-comments-admin-label" hidden>(관리자 전용)</span></h3><p class="private-comments-status" id="private-comments-status" role="status" aria-live="polite"></p><ol class="private-comment-list" id="private-comment-list"></ol></div></section>
