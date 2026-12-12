@@ -33,8 +33,8 @@ service cloud.firestore {
 
     match /posts/{postId} {
       allow read: if true;
-      allow create: if isAdmin() && validPost(request.resource.data);
-      allow update: if (isAdmin() && validPost(request.resource.data)) || validViewIncrement();
+      allow create: if isAdmin() && validPost(request.resource.data, postId);
+      allow update: if (isAdmin() && validPost(request.resource.data, postId)) || validViewIncrement();
       allow delete: if isAdmin();
 
       match /comments/{commentId} {
@@ -230,12 +230,29 @@ service cloud.firestore {
         && !value.matches('.*[０-９].*')
         && !value.matches('.*([0-9０-９]\\s*호($|[^선실동])|[0-9０-９]\\s*호실|비밀\\s*메모|(소유자|고객|임대인|매도인)\\s*(번호|연락처)).*');
     }
-    function validPost(data) {
+    function validPremiumCalculation(data, postId) {
+      let m = data.premiumCalculation;
+      return data.propertyType == 'presale' && data.dealType == 'sale'
+        && m is map && m.keys().hasOnly(['version','listingId','baselineSalePriceWon','basePriceWon','baselinePremiumWon','includedOptionAmountsWon','noIncludedOptionsConfirmed'])
+        && m.keys().hasAll(['version','listingId','baselineSalePriceWon','basePriceWon','baselinePremiumWon','includedOptionAmountsWon','noIncludedOptionsConfirmed'])
+        && m.version == 1 && m.listingId == postId
+        && m.baselineSalePriceWon is int && m.baselineSalePriceWon > 0 && m.baselineSalePriceWon <= 100000000000
+        && m.basePriceWon is int && m.basePriceWon > 0 && m.basePriceWon <= 100000000000
+        && m.baselinePremiumWon is int
+        && m.includedOptionAmountsWon is list && m.noIncludedOptionsConfirmed is bool
+        && ((m.noIncludedOptionsConfirmed == true && m.includedOptionAmountsWon.size() == 0
+             && m.baselineSalePriceWon - m.basePriceWon == m.baselinePremiumWon)
+          || (m.noIncludedOptionsConfirmed == false && m.includedOptionAmountsWon.size() == 1
+             && m.includedOptionAmountsWon[0] is int && m.includedOptionAmountsWon[0] > 0
+             && m.includedOptionAmountsWon[0] <= 100000000000
+             && m.baselineSalePriceWon - m.basePriceWon - m.includedOptionAmountsWon[0] == m.baselinePremiumWon));
+    }
+    function validPost(data, postId) {
 
       return data.keys().hasOnly([
           'title', 'location', 'propertyType', 'dealType', 'price', 'description',
           'area', 'rooms', 'bathrooms', 'imageUrl', 'createdAt', 'updatedAt',
-          'infoImageUrl', 'photoUrls', 'representativePhotoUrl', 'youtubeUrl', 'propertyTable', 'brokerTable', 'views', 'featured', 'featuredPinned', 'listingFeature', 'sourceListingId'
+          'infoImageUrl', 'photoUrls', 'representativePhotoUrl', 'youtubeUrl', 'propertyTable', 'brokerTable', 'views', 'featured', 'featuredPinned', 'listingFeature', 'sourceListingId', 'premiumCalculation'
         ])
         && data.keys().hasAll([
           'title', 'location', 'propertyType', 'dealType', 'price', 'description',
@@ -249,6 +266,7 @@ service cloud.firestore {
         && data.description is string && data.description.size() <= 10000
         && (!("sourceListingId" in data) || (data.sourceListingId is string && data.sourceListingId.matches("[0-9]{1,20}")))
         && (!("listingFeature" in data) || validPublicListingFeature(data.listingFeature))
+        && (!("premiumCalculation" in data) || validPremiumCalculation(data, postId))
         && textWithoutCustomerPhone(data.title) && textWithoutCustomerPhone(data.location)
         && textWithoutCustomerPhone(data.description)
         && data.createdAt is timestamp && data.updatedAt is timestamp

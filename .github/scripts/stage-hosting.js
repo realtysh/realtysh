@@ -24,6 +24,7 @@ const rootFiles = [
   "naver-import.js",
   "naver-listings.json",
   "listing-privacy.js",
+  "listing-premium.js",
   "visit-analytics.js",
   "market-map.js",
   "channel-chat.js",

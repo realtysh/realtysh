@@ -2,6 +2,7 @@
 // 현진부동산 Firestore 매물 -> /posts/<문서ID>.html + sitemap.xml + rss.xml 자동 생성
 // 실행: node generate-seo.js
 const fs=require("fs"), path=require("path");
+const { withComputedPremium } = require("./listing-premium.js");
 const {listingFeature}=require("./listing-privacy");
 const ROOT=__dirname, POSTS_DIR=path.join(ROOT,"posts");
 const PROJECT_ID="realtysh-51b01", SITE="https://realtysh.com";
@@ -24,6 +25,7 @@ function propertyTableHtml(p){const ps=pairs(p.propertyTable);if(!ps.length)retu
 function jsonLd(id,p,canonical){const image=[p.representativePhotoUrl,...(Array.isArray(p.photoUrls)?p.photoUrls:[]),p.imageUrl].filter(Boolean);return JSON.stringify({"@context":"https://schema.org","@type":"RealEstateListing",name:p.title||"시흥 부동산 매물",description:desc(p),url:canonical,image,offers:{"@type":"Offer",priceSpecification:{"@type":"PriceSpecification",description:p.price||"가격 문의"}},address:p.location||"시흥시",additionalProperty:pairs(p.propertyTable).map(([name,value])=>({"@type":"PropertyValue",name,value}))}).replace(/</g,"\\u003c")}
 
 function html(id,p){
+ p=withComputedPremium(p,id);
  const title=esc(p.title||"시흥 부동산 매물"), price=esc(p.price||"가격 문의"), location=esc(p.location||"시흥시"), description=esc(desc(p));
  const canonical=`${SITE}/posts/${encodeURIComponent(id)}.html`;
  const kw=esc(keywords(p)), tableHtml=propertyTableHtml(p), hasTable=Boolean(tableHtml);
@@ -59,7 +61,8 @@ ${image?`<meta property="og:image" content="${esc(image)}">`:""}
 <script src="../visit-analytics.js?v=2" defer></script>
 <script src="../channel-chat.js?v=20261212-detail" defer></script>
 <script src="../listing-privacy.js?v=2" defer></script>
-<script src="../post.js?v=listing-fields-1" defer></script>
+<script src="../listing-premium.js?v=1" defer></script>
+<script src="../post.js?v=listing-premium-1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>

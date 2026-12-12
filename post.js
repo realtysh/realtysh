@@ -175,6 +175,7 @@ function renderPost(post) {
     return;
   }
   postExists = true;
+  post = window.realtyshPremium?.withComputedPremium(post, postId) || post;
   updateSeo(post);
   const inquiry = document.querySelector("#post-presale-inquiry");
   const detailActions = document.querySelector("#post-detail-actions");

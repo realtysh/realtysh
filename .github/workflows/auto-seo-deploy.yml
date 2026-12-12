@@ -16,6 +16,7 @@ on:
       - '.github/scripts/check-hosting-source.js'
       - 'firebase-config.js'
       - 'generate-seo.js'
+      - 'listing-premium.js'
       - 'post.html'
       - 'post.js'
       - 'styles.css'
