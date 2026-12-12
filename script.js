@@ -241,6 +241,8 @@ function updateListings() {
 
   window.refreshMarketMap?.();
   resultCount.textContent = String(visibleCount);
+  const resultTotal = document.getElementById("result-total");
+  if (resultTotal) resultTotal.textContent = String(propertyGrid.children.length);
   if (visibleCount > 0) {
     emptyState.hidden = true;
   } else {
