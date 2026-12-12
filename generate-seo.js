@@ -2,6 +2,7 @@
 // 현진부동산 Firestore 매물 -> /posts/<문서ID>.html + sitemap.xml + rss.xml 자동 생성
 // 실행: node generate-seo.js
 const fs=require("fs"), path=require("path");
+const {listingFeature}=require("./listing-privacy");
 const ROOT=__dirname, POSTS_DIR=path.join(ROOT,"posts");
 const PROJECT_ID="realtysh-51b01", SITE="https://realtysh.com";
 const FIRESTORE_URL=`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/posts`;
@@ -16,11 +17,11 @@ const PROPERTY_TYPES={apartment:"아파트",house:"단독주택",commercial:"상
 const DEAL_TYPES={sale:"매매",lease:"전세",monthly:"월세"};
 function rows(v){return Array.isArray(v)?v.map(r=>Array.isArray(r)?r:(r&&Array.isArray(r.cells)?r.cells:[])).filter(r=>r.length):[]}
 function pairs(table){const out=[];for(const row of rows(table)){for(let i=0;i<row.length-1;i+=2){const k=String(row[i]??"").trim(),v=String(row[i+1]??"").trim();if(k&&v)out.push([k,v])}}return out}
-function publicText(p){return [p.title,p.location,PROPERTY_TYPES[p.propertyType],DEAL_TYPES[p.dealType],p.price,p.description,...pairs(p.propertyTable).flat()].filter(v=>String(v??"").trim()).join(" ").replace(/\s+/g," ").trim()}
+function publicText(p){return [p.title,p.location,PROPERTY_TYPES[p.propertyType],DEAL_TYPES[p.dealType],p.price,listingFeature(p.listingFeature),p.description,...pairs(p.propertyTable).flat()].filter(v=>String(v??"").trim()).join(" ").replace(/\s+/g," ").trim()}
 function desc(p){const text=publicText(p);return (text||"현진부동산 매물 상세정보입니다.").slice(0,300)}
 function keywords(p){return [...new Set([p.location,PROPERTY_TYPES[p.propertyType],DEAL_TYPES[p.dealType],p.title,...pairs(p.propertyTable).flatMap(([k,v])=>[k,v])].filter(Boolean).map(v=>String(v).trim()).filter(Boolean))].join(", ").slice(0,1000)}
 function propertyTableHtml(p){const ps=pairs(p.propertyTable);if(!ps.length)return "";return ps.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}
-function jsonLd(id,p,canonical){const image=[p.representativePhotoUrl,...(Array.isArray(p.photoUrls)?p.photoUrls:[]),p.imageUrl].filter(Boolean);return JSON.stringify({"@context":"https://schema.org","@type":"RealEstateListing",name:p.title||"시흥 부동산 매물",description:desc(p),url:canonical,image,offers:{"@type":"Offer",priceSpecification:{"@type":"PriceSpecification",description:p.price||"가격 문의"}},address:p.location||"시흥시",additionalProperty:pairs(p.propertyTable).map(([name,value])=>({"@type":"PropertyValue",name,value}))}).replace(/</g,"\u003c")}
+function jsonLd(id,p,canonical){const image=[p.representativePhotoUrl,...(Array.isArray(p.photoUrls)?p.photoUrls:[]),p.imageUrl].filter(Boolean);return JSON.stringify({"@context":"https://schema.org","@type":"RealEstateListing",name:p.title||"시흥 부동산 매물",description:desc(p),url:canonical,image,offers:{"@type":"Offer",priceSpecification:{"@type":"PriceSpecification",description:p.price||"가격 문의"}},address:p.location||"시흥시",additionalProperty:pairs(p.propertyTable).map(([name,value])=>({"@type":"PropertyValue",name,value}))}).replace(/</g,"\\u003c")}
 
 function html(id,p){
  const title=esc(p.title||"시흥 부동산 매물"), price=esc(p.price||"가격 문의"), location=esc(p.location||"시흥시"), description=esc(desc(p));
@@ -49,15 +50,16 @@ ${image?`<meta property="og:image" content="${esc(image)}">`:""}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=__BUILD_ID__">
-<link rel="stylesheet" href="posts.css?v=__BUILD_ID__">
+<link rel="stylesheet" href="styles.css?v=listing-fields-1">
+<link rel="stylesheet" href="posts.css?v=listing-fields-1">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
 <script src="firebase-config.js?v=__BUILD_ID__" defer></script>
 <script src="../visit-analytics.js?v=2" defer></script>
-<script src="../channel-chat.js?v=20261211-2" defer></script>
-<script src="../post.js?v=__BUILD_ID__" defer></script>
+<script src="../channel-chat.js?v=20261212-detail" defer></script>
+<script src="../listing-privacy.js?v=2" defer></script>
+<script src="../post.js?v=listing-fields-1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -66,12 +68,12 @@ ${image?`<meta property="og:image" content="${esc(image)}">`:""}
 <a class="post-back-link" href="index.html#homes">← 게시글 목록으로</a>
 <p class="post-page-status" id="post-page-status" role="status" aria-live="polite" hidden>게시글을 불러오는 중입니다.</p>
 <article class="post-detail" id="post-detail">
-<div class="post-detail-heading"><div class="detail-tags" id="post-detail-tags"><span>${typeName}</span><span>${dealName}</span></div><h1 id="post-detail-title">${title}</h1><p class="post-detail-price" id="post-detail-price">${price}</p><div class="hyunjin-detail-actions"><a class="hyunjin-action-call" href="tel:01036641861">☎ 이 매물 전화 상담하기 <small>010-3664-1861</small></a><a class="hyunjin-action-sell" href="index.html#inquiry">▤ 분양권·매물 접수</a></div><p class="post-detail-location" id="post-detail-location">${location}</p><p class="post-detail-views" id="post-detail-views"></p><div class="post-owner-actions admin-only" id="post-owner-actions" hidden><a class="post-edit-link" id="post-edit-link" href="index.html">수정</a><button class="post-delete-button" id="post-delete-button" type="button">삭제</button></div></div>
+<div class="post-detail-heading"><div class="detail-tags" id="post-detail-tags"><span>${typeName}</span><span>${dealName}</span></div><h1 id="post-detail-title">${title}</h1><p class="post-detail-price" id="post-detail-price">${price}</p><p class="post-detail-feature" id="post-detail-feature"${listingFeature(p.listingFeature)?"":" hidden"}>${esc(listingFeature(p.listingFeature))}</p><div class="hyunjin-detail-actions post-detail-actions" id="post-detail-actions"${p.propertyType==="presale"?"":" hidden"}><a class="hyunjin-action-sell" id="post-presale-inquiry" href="index.html#inquiry"${p.propertyType==="presale"?"":" hidden"}>▤ 분양권·매물 접수</a></div><p class="post-detail-location" id="post-detail-location">${location}</p><p class="post-detail-views" id="post-detail-views"></p><div class="post-owner-actions admin-only" id="post-owner-actions" hidden><a class="post-edit-link" id="post-edit-link" href="index.html">수정</a><button class="post-delete-button" id="post-delete-button" type="button">삭제</button></div></div>
 <section class="post-property-table-section" id="post-property-table-section" aria-labelledby="post-property-table-title"${hasTable?"":" hidden"}><p class="eyebrow">PROPERTY DETAILS</p><h2 id="post-property-table-title">매물 주요정보</h2><div class="property-table-scroll"><table class="property-info-table"><tbody id="post-property-table">${tableHtml}</tbody></table></div></section>
+<section class="post-description" id="post-description-section"${String(p.description||"").trim()?"":" hidden"}><h2>매물설명</h2><p id="post-detail-description">${esc(p.description||"")}</p></section>
 <section class="post-property-table-section broker-table-section" id="broker-table-section" aria-labelledby="broker-table-title" hidden><p class="eyebrow">BROKER DETAILS</p><h2 id="broker-table-title">중개사무소 정보</h2><div class="property-table-scroll"><table class="property-info-table"><tbody id="post-broker-table"></tbody></table></div></section>
 <figure class="post-info-image" id="post-info-image-container" hidden><img id="post-info-image" alt="매물정보표 이미지" loading="lazy"></figure>
 <div class="post-photo-gallery" id="post-photo-gallery"></div>
-<section class="post-description"><p class="eyebrow">PROPERTY STORY</p><h2>매물 상세 설명</h2><p id="post-detail-description">${esc(p.description||"상세 설명이 없습니다.")}</p></section>
 <section class="post-video-section" id="post-video-section" hidden><p class="eyebrow">VIDEO TOUR</p><h2>영상으로 둘러보기</h2><div class="post-video-frame"><iframe id="post-video" title="매물 소개 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div></section>
 </article>
 <section class="comments-section" id="comments-section" aria-labelledby="comments-title" hidden><div class="comments-heading"><p class="eyebrow">YOUR THOUGHTS</p><h2 id="comments-title">문의 및 댓글</h2><p>일반 댓글은 공개되며, 비밀댓글은 관리자만 확인할 수 있습니다.</p></div><form class="comment-form" id="comment-form"><label class="post-field"><span>댓글</span><textarea name="message" required maxlength="1000" rows="4" placeholder="매물에 대해 궁금한 점을 남겨주세요."></textarea></label><label class="comment-secret-toggle"><input name="isSecret" type="checkbox"><span>비밀댓글 (관리자만 확인)</span></label><p class="comment-form-status" id="comment-form-status" role="status" aria-live="polite"></p><button class="form-submit" id="comment-submit" type="submit">댓글 등록</button></form><p class="comments-status" id="comments-status" role="status" aria-live="polite">댓글을 불러오는 중입니다.</p><ol class="comment-list" id="comment-list"></ol><div class="private-comments" id="private-comments" hidden><h3>비밀댓글 <span class="admin-only" id="private-comments-admin-label" hidden>(관리자 전용)</span></h3><p class="private-comments-status" id="private-comments-status" role="status" aria-live="polite"></p><ol class="private-comment-list" id="private-comment-list"></ol></div></section>
@@ -83,4 +85,5 @@ async function allPosts(){const a=[];let token="";do{const u=new URL(FIRESTORE_U
 function sitemap(posts){const homeDate=isoDate(new Date());const items=[`  <url><loc>${SITE}/</loc><lastmod>${homeDate}</lastmod></url>`,...posts.map(p=>`  <url><loc>${SITE}/posts/${encodeURIComponent(p.id)}.html</loc><lastmod>${isoDate(p._updateTime)}</lastmod></url>`)];return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items.join("\n")}\n</urlset>\n`}
 function rss(posts){const latest=[...posts].sort((a,b)=>new Date(b._updateTime||0)-new Date(a._updateTime||0)).slice(0,50);const items=latest.map(p=>{const link=`${SITE}/posts/${encodeURIComponent(p.id)}.html`;return `  <item>\n    <title>${xml(p.title||"시흥 부동산 매물")}</title>\n    <link>${xml(link)}</link>\n    <guid isPermaLink="true">${xml(link)}</guid>\n    <pubDate>${rfcDate(p._updateTime||p._createTime)}</pubDate>\n    <description>${xml(desc(p))}</description>\n  </item>`}).join("\n");return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n<channel>\n  <title>현진부동산 최신 매물</title>\n  <link>${SITE}/</link>\n  <description>시흥 공장·창고·상가·토지·아파트·분양권 최신 매물 정보</description>\n  <language>ko</language>\n  <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>\n${items}\n</channel>\n</rss>\n`} 
 async function main(){console.log("현진부동산 SEO 자동 생성 시작...");const posts=await allPosts();if(!posts.length)throw new Error("Firestore에서 매물을 찾지 못했습니다.");fs.mkdirSync(POSTS_DIR,{recursive:true});const keep=new Set();for(const p of posts){const f=`${p.id}.html`;keep.add(f);fs.writeFileSync(path.join(POSTS_DIR,f),html(p.id,p),"utf8")}for(const f of fs.readdirSync(POSTS_DIR)){if(f.endsWith(".html")&&!keep.has(f))fs.unlinkSync(path.join(POSTS_DIR,f))}fs.writeFileSync(path.join(ROOT,"sitemap.xml"),sitemap(posts),"utf8");fs.writeFileSync(path.join(ROOT,"rss.xml"),rss(posts),"utf8");console.log(`완료: ${posts.length}개 매물 SEO 페이지 생성`);console.log("완료: sitemap.xml 갱신");console.log("완료: rss.xml 갱신");console.log("검토 후 Firebase Hosting을 배포하세요.")}
-main().catch(e=>{console.error("\nSEO 자동 생성 실패:");console.error(e.message||e);process.exitCode=1});
+module.exports = { html, publicText, sitemap, rss };
+if (require.main === module) main().catch(e=>{console.error("\nSEO 자동 생성 실패:");console.error(e.message||e);process.exitCode=1});

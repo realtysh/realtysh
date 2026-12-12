@@ -1313,3 +1313,5 @@ button { color: inherit; }
 /* v24: featured card chat consultation button */
 .hyunjin-card-actions button{flex:1;display:flex;align-items:center;justify-content:center;min-height:35px;border-radius:5px;font-size:12px;font-weight:700;text-align:center;background:#fff;cursor:pointer;font-family:inherit;padding:3px 5px}
 @media(max-width:600px){.hyunjin-card-actions button{font-size:11px}}
+
+.property-list-feature { color: #174b36; font-weight: 700; margin: .2rem 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }

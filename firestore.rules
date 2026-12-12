@@ -222,12 +222,20 @@ service cloud.firestore {
           .matches('[\\s\\S]*(0(1[016789]|2|[3-6][1-5]|70|50[2-8])|[+]82[ .-]*(10|2|[3-6][1-5]|70))[ ().-]*[0-9]{3,4}[ .-]*[0-9]{4}[\\s\\S]*'));
     }
 
+    function validPublicListingFeature(value) {
+      return value is string
+        && value.size() <= 120
+        && value.matches('[^\\r\\n\\x{85}\\x{2028}\\x{2029}]*')
+        && textWithoutCustomerPhone(value)
+        && !value.matches('.*[０-９].*')
+        && !value.matches('.*([0-9０-９]\\s*호($|[^선실동])|[0-9０-９]\\s*호실|비밀\\s*메모|(소유자|고객|임대인|매도인)\\s*(번호|연락처)).*');
+    }
     function validPost(data) {
 
       return data.keys().hasOnly([
           'title', 'location', 'propertyType', 'dealType', 'price', 'description',
           'area', 'rooms', 'bathrooms', 'imageUrl', 'createdAt', 'updatedAt',
-          'infoImageUrl', 'photoUrls', 'representativePhotoUrl', 'youtubeUrl', 'propertyTable', 'brokerTable', 'views', 'featured', 'featuredPinned'
+          'infoImageUrl', 'photoUrls', 'representativePhotoUrl', 'youtubeUrl', 'propertyTable', 'brokerTable', 'views', 'featured', 'featuredPinned', 'listingFeature', 'sourceListingId'
         ])
         && data.keys().hasAll([
           'title', 'location', 'propertyType', 'dealType', 'price', 'description',
@@ -238,7 +246,9 @@ service cloud.firestore {
         && data.propertyType in ['apartment', 'house', 'commercial', 'warehouse', 'presale', 'land', 'other']
         && data.dealType in ['sale', 'lease', 'monthly']
         && data.price is string && data.price.size() > 0 && data.price.size() <= 40
-        && data.description is string && data.description.size() > 0 && data.description.size() <= 10000
+        && data.description is string && data.description.size() <= 10000
+        && (!("sourceListingId" in data) || (data.sourceListingId is string && data.sourceListingId.matches("[0-9]{1,20}")))
+        && (!("listingFeature" in data) || validPublicListingFeature(data.listingFeature))
         && textWithoutCustomerPhone(data.title) && textWithoutCustomerPhone(data.location)
         && textWithoutCustomerPhone(data.description)
         && data.createdAt is timestamp && data.updatedAt is timestamp

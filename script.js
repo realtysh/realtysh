@@ -130,7 +130,8 @@ function createPostCard(post) {
     card.dataset.mapBuilding = String(building || "").match(/(?<!\d)([1-9]\d{0,3})\s*동(?!\d)/)?.[1] || "";
   }
   card.dataset.deal = post.dealType;
-  card.dataset.search = [post.title, post.location, post.description, post.price, postTypes[post.propertyType], dealTypes[post.dealType], ...propertyRows.flat()]
+  const feature = window.realtyshPrivacy.listingFeature(post.listingFeature);
+  card.dataset.search = [post.title, post.location, feature, post.description, post.price, postTypes[post.propertyType], dealTypes[post.dealType], ...propertyRows.flat()]
     .filter(Boolean)
     .join(" ")
     .toLocaleLowerCase("ko");
@@ -171,10 +172,9 @@ function createPostCard(post) {
   const price = createTextElement("p", "property-price", post.price);
   const location = createTextElement("p", "property-list-location", post.location || "위치 미입력");
   const views = createTextElement("p", "property-views", `조회 ${post.views || 0}`);
-  details.append(meta, title, price, location, ...(isAdmin ? [views] : []));
-  if (post.description) {
-    details.append(createTextElement("p", "property-list-summary", post.description));
-  }
+  details.append(meta, title, price);
+  if (feature) details.append(createTextElement("p", "property-list-feature", feature));
+  details.append(location, ...(isAdmin ? [views] : []));
   detailLink.append(thumbnail, details);
   card.append(detailLink);
 
@@ -379,7 +379,10 @@ function renderFeaturedPosts() {
       "현진공인중개사사무소 · 경기도 시흥시 신천로 100번길 36(신천동 782) · 010-3664-1861 / 031-313-1862 · 등록번호 41390-2024-00025 · 대표 정선진"
     );
 
-    body.append(meta, title, price, legalInfo, brokerLine);
+    body.append(meta, title, price);
+    const feature = window.realtyshPrivacy.listingFeature(post.listingFeature);
+    if (feature) body.append(createTextElement("p", "property-list-feature", feature));
+    body.append(legalInfo, brokerLine);
     link.append(photo, body);
     card.append(link);
     const actions = document.createElement("div");
@@ -702,6 +705,7 @@ function openPostForm(post = null) {
   }
 
   editingPostId = post?.id || null;
+  delete postForm.dataset.sourceListingId;
   postForm.reset();
   const memo=postForm.elements.namedItem("privateMemo");const memoStatus=document.getElementById("private-memo-status");document.getElementById("private-memo-box").hidden=false;memo.disabled=!!post;memoStatus.textContent=post?"비밀메모 불러오는 중":"관리자 전용 저장";if(post){const id=post.id;database.collection("naverDrafts").doc("postMemo_"+id).get().then(snap=>{if(isAdmin&&editingPostId===id){memo.value=snap.data()?.memo||"";memo.disabled=false;memoStatus.textContent="관리자 전용 저장";}}).catch(()=>{if(editingPostId===id)memoStatus.textContent="비밀메모 조회 실패 — 다시 열어주세요";});}
   // 신규 등록 시 현재 보고 있는 매물 카테고리를 기본값으로 지정합니다.
@@ -1303,6 +1307,19 @@ postForm.addEventListener("submit", async (event) => {
 
   if(postForm.elements.namedItem("privateMemo").disabled){postFormStatus.textContent="비밀메모 조회가 완료되지 않았습니다.";return;}
   const formData = new FormData(postForm);
+  const rawFeature = String(formData.get("listingFeature") || "").trim();
+  const listingFeature = window.realtyshPrivacy.listingFeature(rawFeature);
+  if (rawFeature && !listingFeature) {
+    postFormStatus.textContent = "매물특징은 한 줄, 120자 이내로 입력하고 호수·개인 연락처·비밀메모는 제외해 주세요.";
+    postForm.elements.namedItem("listingFeature").focus();
+    return;
+  }
+  const sourceListingId = postForm.dataset.sourceListingId || "";
+  if (sourceListingId && (!/^[0-9]{1,20}$/.test(sourceListingId)
+      || posts.some(p => p.id !== editingPostId && (String(p.sourceListingId || "") === sourceListingId || p.id === "naver-" + sourceListingId)))) {
+    postFormStatus.textContent = "네이버 매물번호가 잘못되었거나 기존 게시글에 사용 중입니다.";
+    return;
+  }
   const invalidLegalAd = validateLegalAd(formData);
   legalAdStatus.textContent = invalidLegalAd;
   if (invalidLegalAd) return;
@@ -1343,7 +1360,9 @@ postForm.addEventListener("submit", async (event) => {
     dealType: formData.get("dealType"),
     price: formData.get("price").trim(),
     location: formData.get("location").trim(),
-    description: formData.get("description").trim(),
+    description: String(formData.get("description") || ""),
+    listingFeature,
+    ...(sourceListingId ? { sourceListingId } : {}),
     youtubeUrl,
     photoUrls: currentPhotoUrls,
     propertyTable: serializePropertyTable(buildLegalRows(formData)),
@@ -1379,7 +1398,7 @@ postForm.addEventListener("submit", async (event) => {
     const memoData={memo:window.realtyshPrivacy.clean(formData.get("privateMemo")||""),postId:postReference.id};
     if (wantsPinned) {
       const batch = database.batch();
-      batch.set(memoRef,memoData);
+      batch.set(memoRef,memoData,{merge:true});
       posts.filter((item) => item.featuredPinned && item.id !== postReference.id).forEach((item) => {
         batch.update(database.collection("posts").doc(item.id), { featuredPinned: false });
       });
@@ -1391,10 +1410,10 @@ postForm.addEventListener("submit", async (event) => {
       await batch.commit();
       setFirebaseStatus(editingPostId ? "게시글을 수정했습니다." : "게시글을 등록했습니다.", "connected");
     } else if (editingPostId) {
-      const batch=database.batch();batch.update(postReference,{...postData,updatedAt:timestamp});batch.set(memoRef,memoData);await batch.commit();
+      const batch=database.batch();batch.update(postReference,{...postData,updatedAt:timestamp});batch.set(memoRef,memoData,{merge:true});await batch.commit();
       setFirebaseStatus("게시글을 수정했습니다.", "connected");
     } else {
-      const batch=database.batch();batch.set(postReference,{...postData,createdAt:timestamp,updatedAt:timestamp});batch.set(memoRef,memoData);await batch.commit();
+      const batch=database.batch();batch.set(postReference,{...postData,createdAt:timestamp,updatedAt:timestamp});batch.set(memoRef,memoData,{merge:true});await batch.commit();
       setFirebaseStatus("게시글을 등록했습니다.", "connected");
     }
     postDialog.close();

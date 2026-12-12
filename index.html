@@ -16,15 +16,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=11">
+    <link rel="stylesheet" href="styles.css?v=listing-fields-1">
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
     <script src="firebase-config.js?v=20261026-searchstats2" defer></script>
     <script src="visit-analytics.js?v=2" defer></script>
-    <script src="listing-privacy.js?v=1" defer></script>
-    <script src="script.js?v=consult-1" defer></script>
-    <script src="naver-import.js?v=13" defer></script>
+    <script src="listing-privacy.js?v=2" defer></script>
+    <script src="script.js?v=listing-fields-1" defer></script>
+    <script src="naver-import.js?v=listing-fields-1" defer></script>
     <script src="notice.js?v=11" defer></script>
     <link rel="alternate" type="application/rss+xml" title="현진부동산 최신 매물 RSS" href="https://realtysh.com/rss.xml">
   <script type="application/ld+json" id="website-jsonld">
@@ -36,7 +36,7 @@
     "url": "https://realtysh.com/"
   }
   </script>
-<script src="channel-chat.js?v=20261211-3" defer></script>
+<script src="channel-chat.js?v=20261212-detail" defer></script>
 <style>
 .market-tabs{display:flex;overflow-x:auto;gap:0;border-bottom:1px solid #ddd;background:#fff}.market-tabs .category-button{display:block;flex:0 0 auto;width:auto;min-height:44px;padding:12px 16px;border:0;border-radius:0;background:white;color:#222;box-shadow:none;font-size:15px}.market-tabs .is-active{color:#087a46;border-bottom:3px solid #087a46;font-weight:700}#listing-view .search-section{padding:16px 4%;margin:0;max-width:none}#listing-view .search-intro .eyebrow{display:none}#listing-view .homes-section{padding-top:12px}#listing-view .property-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.market-regions{display:flex;gap:6px;overflow:auto;padding:10px 0}.market-regions button{white-space:nowrap;padding:8px 12px;border:1px solid #ddd;background:#fff;border-radius:5px;color:#222}.market-regions button[aria-pressed=true]{border-color:#087a46;color:#087a46;background:#eef9f2}.market-contact{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:center;background:white;border-top:1px solid #ddd;padding:8px;gap:8px}.market-contact a,.market-contact button{background:#087a46;color:white;border:0;border-radius:6px;padding:12px 20px;text-decoration:none;font-weight:bold}body{padding-bottom:65px}@media(max-width:600px){.market-tabs .category-button{padding:12px 10px;font-size:14px}.market-contact a,.market-contact button{flex:1;text-align:center}}
 </style><style>.market-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}.market-layout #property-grid{grid-template-columns:1fr}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{padding:10px;border:1px solid #aaa;border-radius:5px;background:white;color:#222}#market-map-panel{position:sticky;top:12px;align-self:start;background:white;color:#222;padding:8px}#map-toggle{display:none}@media(max-width:760px){.market-layout{display:block}#market-map-panel{display:none;position:static}.market-layout.map-mode #market-map-panel{display:block}.market-layout.map-mode #property-grid{display:none}#map-toggle{display:block}}</style><style>
@@ -254,6 +254,8 @@
           <label class="post-field featured-toggle"><span>메인 추천매물</span><span class="checkbox-line"><input type="checkbox" name="featured"> 메인화면 추천매물로 표시</span></label>
           <label class="post-field featured-toggle"><span>추천매물 순서</span><span class="checkbox-line"><input type="checkbox" name="featuredPinned"> ⭐ 추천매물 첫 번째 고정</span><small>선택 시 다른 매물의 첫 번째 고정은 자동 해제됩니다.</small></label>
           <label class="post-field"><span>가격</span><input name="price" required maxlength="40" placeholder="예: 매매 3억 5,000만원"></label>
+          <label class="post-field post-field-wide"><span>매물특징 (선택)</span><input name="listingFeature" type="text" maxlength="120" placeholder="매물특징을 한 줄로 입력"></label>
+          <label class="post-field post-field-wide"><span>매물설명 (선택)</span><textarea name="description" maxlength="10000" rows="7" placeholder="매물설명은 줄을 바꾸어 입력할 수 있습니다."></textarea></label>
           <label class="post-field"><span>소재지 (광고 표시용)</span><input name="location" required maxlength="80" placeholder="건축물대장/토지대장 기준 소재지"></label>
           <section class="post-field post-field-wide legal-ad-editor" id="legal-ad-editor" aria-labelledby="legal-ad-label">
             <h3 id="legal-ad-label">공인중개사법 표시·광고 필수사항 점검</h3>
@@ -326,7 +328,7 @@
           <label class="post-field post-field-wide file-picker"><span>현장 사진 (여러 장 선택 가능, JPG·PNG·WEBP / 각 최대 10MB)</span><span class="file-picker-control"><span>사진 추가</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></span></label>
           <p class="selected-files post-field-wide" id="selected-photo-names">선택한 사진이 없습니다.</p>
           <div class="new-photo-preview post-field-wide" id="new-photo-preview" hidden></div>
-          <label class="post-field post-field-wide"><span>매물 상세 설명</span><textarea name="description" required maxlength="10000" rows="9" placeholder="매물의 특징과 주변 환경을 편하게 작성해 주세요."></textarea></label>
+
           <label class="post-field post-field-wide"><span>YouTube 영상 URL (선택)</span><input name="youtubeUrl" type="url" maxlength="500" placeholder="https://www.youtube.com/watch?v=..."></label>
         </div>
         <p class="post-form-status" id="post-form-status" role="status" aria-live="polite"></p>

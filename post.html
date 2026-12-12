@@ -12,15 +12,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=__BUILD_ID__">
-    <link rel="stylesheet" href="posts.css?v=__BUILD_ID__">
+    <link rel="stylesheet" href="styles.css?v=listing-fields-1">
+    <link rel="stylesheet" href="posts.css?v=listing-fields-1">
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
     <script src="firebase-config.js?v=__BUILD_ID__" defer></script>
     <script src="visit-analytics.js?v=2" defer></script>
-    <script src="channel-chat.js?v=20261211-2" defer></script>
-  <script src="post.js?v=__BUILD_ID__" defer></script>
+    <script src="channel-chat.js?v=20261212-detail" defer></script>
+  <script src="listing-privacy.js?v=2" defer></script>
+  <script src="post.js?v=listing-fields-1" defer></script>
 </head>
   <body>
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -36,7 +37,7 @@
           <div class="post-detail-heading">
             <div class="detail-tags" id="post-detail-tags"></div>
             <h1 id="post-detail-title"></h1>
-            <p class="post-detail-price" id="post-detail-price"></p><div class="hyunjin-detail-actions"><a class="hyunjin-action-call" href="tel:01036641861">☎ 이 매물 전화 상담하기 <small>010-3664-1861</small></a><a class="hyunjin-action-sell" href="index.html#inquiry">▤ 분양권·매물 접수</a></div>
+            <p class="post-detail-price" id="post-detail-price"></p><p class="post-detail-feature" id="post-detail-feature" hidden></p><div class="hyunjin-detail-actions post-detail-actions" id="post-detail-actions" hidden><a class="hyunjin-action-sell" id="post-presale-inquiry" href="index.html#inquiry" hidden>▤ 분양권·매물 접수</a></div>
             <p class="post-detail-location" id="post-detail-location"></p>
             <p class="post-detail-views" id="post-detail-views"></p>         
             <div class="post-owner-actions admin-only" id="post-owner-actions" hidden>
@@ -49,6 +50,10 @@
             <h2 id="post-property-table-title">매물 주요정보</h2>
             <div class="property-table-scroll"><table class="property-info-table"><tbody id="post-property-table"></tbody></table></div>
           </section>
+          <section class="post-description" id="post-description-section" hidden>
+            <h2>매물설명</h2>
+            <p id="post-detail-description"></p>
+          </section>
           <section class="post-property-table-section broker-table-section" id="broker-table-section" aria-labelledby="broker-table-title" hidden>
             <p class="eyebrow">BROKER DETAILS</p>
             <h2 id="broker-table-title">중개사무소 정보</h2>
@@ -56,11 +61,6 @@
           </section>
           <figure class="post-info-image" id="post-info-image-container" hidden><img id="post-info-image" alt="매물정보표 이미지" loading="lazy"></figure>
           <div class="post-photo-gallery" id="post-photo-gallery"></div>
-          <section class="post-description">
-            <p class="eyebrow">PROPERTY STORY</p>
-            <h2>매물 상세 설명</h2>
-            <p id="post-detail-description"></p>
-          </section>
           <section class="post-video-section" id="post-video-section" hidden>
             <p class="eyebrow">VIDEO TOUR</p>
             <h2>영상으로 둘러보기</h2>

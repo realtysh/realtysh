@@ -26,7 +26,7 @@
   if (!header || !window.ChannelIO) return;
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("consultation.css?v=20261211-3", document.currentScript.src);
+  stylesheet.href = new URL("consultation.css?v=20261212-detail", document.currentScript.src);
   document.head.append(stylesheet);
 
   const questions = [
@@ -114,14 +114,17 @@
     item.setAttribute("aria-haspopup", "dialog");
     return item;
   }
-  const top = entry("채팅 상담 · 바로 문의", "top");
-  top.classList.add("consult-top");
-  const cadastral = document.querySelector(".map-switch #map-cadastral");
-  if (cadastral) {
-    top.classList.add("consult-map-top");
-    cadastral.after(top);
-  } else {
-    header.append(top);
+  const detail = document.querySelector("#post-detail");
+  if (!detail) {
+    const top = entry("채팅 상담 · 바로 문의", "top");
+    top.classList.add("consult-top");
+    const cadastral = document.querySelector(".map-switch #map-cadastral");
+    if (cadastral) {
+      top.classList.add("consult-map-top");
+      cadastral.after(top);
+    } else {
+      header.append(top);
+    }
   }
   const dock = document.createElement("div");
   dock.className = "consult-dock";
@@ -132,11 +135,13 @@
   document.body.classList.add("has-consult-dock");
   document.body.append(dock, dialog);
 
-  const detail = document.querySelector("#post-detail-price");
   if (detail) {
+    const actions = detail.querySelector("#post-detail-actions");
+    const inquiry = detail.querySelector("#post-presale-inquiry");
     const item = entry("이 매물 채팅 문의", "listing");
     item.hidden = true;
-    detail.after(item);
+    if (actions) actions.prepend(item);
+    else detail.querySelector("#post-detail-price")?.after(item);
     window.realtyshConsult = {
       setListing(title, deal, price, id) {
         const safeTitle = String(title || "").replace(/\d+\s*호(?!선)/g, "").replace(/\s+/g, " ").trim();
@@ -150,6 +155,7 @@
           "공개 관리번호 " + safeId
         ].join("\n") : "";
         item.hidden = !listing;
+        if (actions) actions.hidden = item.hidden && inquiry?.hidden !== false;
       }
     };
   }

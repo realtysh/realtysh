@@ -49,3 +49,7 @@
   .post-info-image { margin: 0 0 24px; padding: 8px; }
   .post-photo-gallery { gap: 10px; margin-bottom: 32px; }
 }
+
+.post-detail-feature { margin: .45rem 0 .65rem; padding: .65rem .8rem; border-left: 3px solid #d9b646; border-radius: .2rem; background: #fff8dd; color: #302811; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.post-detail-feature[hidden], #post-description-section[hidden] { display: none !important; }
+#post-detail-description { white-space: pre-wrap; overflow-wrap: anywhere; }

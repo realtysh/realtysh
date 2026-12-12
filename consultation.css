@@ -53,3 +53,10 @@
 
 .consult-dialog textarea { box-sizing: border-box; width: 100%; }
 .consult-dialog a[href^="tel:"] { display: inline-block; padding: 10px 0; color: #087a46; font-weight: 800; }
+
+/* Detail-only CTA: no empty reserved space when no action is visible. */
+.post-detail-actions[hidden], .post-detail-actions > [hidden] { display: none !important; }
+.post-detail .post-detail-views:empty { display: none; }
+@media (max-width: 650px) {
+  .post-detail-heading:has(.post-owner-actions[hidden]) { padding-bottom: 24px; }
+}

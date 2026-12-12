@@ -106,7 +106,7 @@ function propertyPairs(value) {
 }
 
 function seoText(post) {
-  return [post.title, post.location, propertyTypes[post.propertyType], dealTypes[post.dealType], post.price, post.description, ...propertyPairs(post.propertyTable).flat()]
+  return [post.title, post.location, propertyTypes[post.propertyType], dealTypes[post.dealType], post.price, window.realtyshPrivacy.listingFeature(post.listingFeature), post.description, ...propertyPairs(post.propertyTable).flat()]
     .filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }
 
@@ -176,6 +176,10 @@ function renderPost(post) {
   }
   postExists = true;
   updateSeo(post);
+  const inquiry = document.querySelector("#post-presale-inquiry");
+  const detailActions = document.querySelector("#post-detail-actions");
+  if (inquiry) inquiry.hidden = post.propertyType !== "presale";
+  if (detailActions) detailActions.hidden = inquiry?.hidden !== false;
   window.realtyshConsult?.setListing(post.title, dealTypes[post.dealType] || "거래", post.price, postId);
   const typeTag = document.createElement("span");
   typeTag.textContent = propertyTypes[post.propertyType] || "매물";
@@ -184,7 +188,13 @@ function renderPost(post) {
   document.querySelector("#post-detail-tags").replaceChildren(typeTag, dealTag);
   document.querySelector("#post-detail-title").textContent = post.title || "제목 없는 게시글";
   document.querySelector("#post-detail-location").textContent = post.location || "지역 미입력";
-  document.querySelector("#post-detail-description").textContent = post.description || "상세 설명이 없습니다.";
+  const featureText = window.realtyshPrivacy.listingFeature(post.listingFeature);
+  const feature = document.querySelector("#post-detail-feature");
+  feature.textContent = featureText;
+  feature.hidden = !featureText;
+  const description = typeof post.description === "string" ? post.description : "";
+  document.querySelector("#post-detail-description").textContent = description;
+  document.querySelector("#post-description-section").hidden = !description.trim();
   document.querySelector("#post-detail-price").textContent = post.price || "가격 문의";
   document.querySelector("#post-detail-views").textContent = isAdmin ? `조회 ${post.views || 0}` : "";  
 

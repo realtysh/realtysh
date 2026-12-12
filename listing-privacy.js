@@ -19,7 +19,15 @@
     }
     return value;
   }
-  const api = {clean,cleanData};
+  // New public feature text: never infer it from an existing description.
+  function listingFeature(value) {
+    const text = typeof value === "string" ? value.trim() : "";
+    const normalized = text.normalize("NFKC");
+    if (!text || text.length > 120 || /[\r\n\u0085\u2028\u2029]/.test(text) || clean(normalized) !== normalized
+        || /[0-9]\s*호(?![선실동])|[0-9]\s*호실|비밀\s*메모|소유자\s*(?:번호|연락처)|(?:고객|임대인|매도인)\s*(?:번호|연락처)/i.test(normalized)) return "";
+    return text;
+  }
+  const api = {clean,cleanData,listingFeature};
   if (typeof module === "object") module.exports = api;
   else window.realtyshPrivacy = api;
 })();
