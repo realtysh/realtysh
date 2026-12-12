@@ -1055,7 +1055,7 @@ brokerTablePreview.addEventListener("input", (event) => {
   currentBrokerTable[Number(cell.dataset.row)][Number(cell.dataset.column)] = cell.textContent;
 });
 
-const legalManagedLabels = new Set(["입주일 협의",
+const legalManagedLabels = new Set(["입주일 협의","현황 출입","건축물대장 표제부",
   "면적","건축물 용도","총 층수","해당 층","사용승인일 등","방 수","욕실 수","입주 가능일","주차대수","관리비","방향",
   "관리비 세부내역","지목","용도지역","도로접면","토지면적","건물면적","공장·창고 사양",
   "분양 대상 종류","단지·사업명","입주 예정","분양가","프리미엄 P","동·호/층 정보"
@@ -1094,7 +1094,7 @@ function fillLegalFieldsFromTable(table) {
   const mapping={legalArea:"면적",landCategory:"지목",zoning:"용도지역",roadAccess:"도로접면",siteArea:"토지면적",buildingArea:"건물면적",factorySpecs:"공장·창고 사양",presaleUse:"분양 대상 종류",complexName:"단지·사업명",expectedMoveIn:"입주 예정",salePrice:"분양가",premium:"프리미엄 P",unitInfo:"동·호/층 정보",presaleTotalFloors:"총 층수",presaleRoomCount:"방 수",presaleBathroomCount:"욕실 수",presaleParking:"주차대수",presaleManagementFee:"관리비"};
   Object.entries(mapping).forEach(([name,label])=>{const f=postForm.elements.namedItem(name);if(f)f.value=tableValue(table,label);});
   const residential={buildingUse:"건축물 용도",totalFloors:"총 층수",currentFloor:"해당 층",approvalDate:"사용승인일 등",roomCount:"방 수",bathroomCount:"욕실 수",moveInDate:"입주 가능일",parking:"주차대수",managementFee:"관리비",managementFeeDetails:"관리비 세부내역"};
-  const nonres={nonresBuildingUse:"건축물 용도",nonresTotalFloors:"총 층수",nonresCurrentFloor:"해당 층",nonresApprovalDate:"사용승인일 등",nonresRoomCount:"방 수",nonresBathroomCount:"욕실 수",nonresMoveInDate:"입주 가능일",nonresParking:"주차대수",nonresManagementFee:"관리비"};
+  const nonres={nonresBuildingUse:"건축물 용도",nonresTotalFloors:"총 층수",nonresCurrentFloor:"해당 층",nonresActualAccess:"현황 출입",nonresCoverFloorNote:"건축물대장 표제부",nonresApprovalDate:"사용승인일 등",nonresRoomCount:"방 수",nonresBathroomCount:"욕실 수",nonresMoveInDate:"입주 가능일",nonresParking:"주차대수",nonresManagementFee:"관리비"};
   [residential,nonres].forEach(m=>Object.entries(m).forEach(([name,label])=>{const f=postForm.elements.namedItem(name);if(f)f.value=tableValue(table,label);}));
   for (const [dateField, flagField] of [["moveInDate","moveInNegotiable"],["nonresMoveInDate","nonresMoveInNegotiable"]]) {
     const dateInput=postForm.elements.namedItem(dateField), flag=postForm.elements.namedItem(flagField);
@@ -1140,6 +1140,27 @@ function parseListingMoveIn(value) {
   return null;
 }
 
+const JETTY_ACCESS_TEXT = "현황상 1층(지상에서 바로 출입)";
+
+function validateJettyFloorEvidence(fd) {
+  const read = key => String(fd.get(key) || "").trim();
+  const compact = key => read(key).replace(/\s+/g, "");
+  const access = read("nonresActualAccess"), cover = read("nonresCoverFloorNote");
+  const place = read("location");
+  const jetty = read("propertyType") === "commercial"
+    && /(?:제티|\bT)\s*동/i.test(`${read("title")} ${place}`)
+    && /(?:대야동\s*693(?![\d-])|수인로\s*3312번길\s*16(?![\d-]))/.test(place);
+  if (!jetty) return access || cover ? "현황 출입과 표제부 예외는 해당 제티동 상가에만 입력할 수 있습니다." : "";
+  if (!access && !cover && !/^지하\s*3\s*층/.test(read("nonresCurrentFloor"))) return "";
+  if (!/^지하3층(?:\(전유부\))?$/.test(compact("nonresCurrentFloor")))
+    return "제티동 상가의 해당 층은 전유부 기준 지하 3층으로 입력해 주세요.";
+  if (!/^지상6층(?:\(제티동\))?$/.test(compact("nonresTotalFloors")))
+    return "제티동 상가의 지상 층수는 지상 6층으로 입력해 주세요.";
+  if (compact("nonresActualAccess") !== JETTY_ACCESS_TEXT.replace(/\s+/g, "") || !/^지하2층표기\(전유부(?:의해당층)?지하3층과별도\)$/.test(compact("nonresCoverFloorNote")))
+    return "제티동 상가의 현황 출입과 표제부 지하 층수를 각각 확인해 주세요.";
+  return "";
+}
+
 function validateLegalAd(fd) {
   const type=fd.get("propertyType"), group=(legalTypeConfig[type]||legalTypeConfig.other).group;
 
@@ -1177,6 +1198,7 @@ function validateLegalAd(fd) {
   if(type==="apartment" && /단독주택|다가구|다세대|연립주택/.test(use)) return "아파트와 건축물 용도가 일치하지 않습니다.";
   if(type==="house" && /아파트/.test(use)) return "아파트는 매물 종류에서 아파트를 선택해 주세요.";
   if(group==="nonres" && /공동주택|단독주택|다세대주택|연립주택|다가구주택/.test(use)) return "주거용 매물 종류와 건축물 용도를 확인해 주세요.";
+  err=validateJettyFloorEvidence(fd); if(err)return err;
   const floorNumber = v => /^\d+\s*층?$/.test(v) ? parseInt(v,10) : null;
   const total = floorNumber(read(group==="residential"?"totalFloors":"nonresTotalFloors"));
   const current = floorNumber(read(group==="residential"?"currentFloor":"nonresCurrentFloor"));
@@ -1193,7 +1215,13 @@ function validateLegalAd(fd) {
   if(group==="residential"){
     const fee=read("managementFee");
     const feeDetails=read("managementFeeDetails");
-    if(fee==="확인 불가"){
+    const eungyeFirstLease = type==="apartment" && read("dealType")==="lease"
+      && /은계\s*에피트/.test(`${read("title")} ${read("location")}`)
+      && /(?:은행동\s*699(?![\d-])|시흥대로\s*1074번길\s*16(?![\d-]))/.test(read("location"));
+    if(fee==="입주 전으로 미확정"){
+      if(!eungyeFirstLease || !/입주\s*전/.test(feeDetails) || !/미\s*(?:확정|정|부과)/.test(feeDetails))
+        return "은계 에피트 첫 입주 전 관리비 미확정 사유를 확인해 주세요.";
+    }else if(fee==="확인 불가"){
       if(!/신축|첫\s*입주/.test(feeDetails) || !/확인\s*(?:불가|어려)|미\s*(?:정|부과)/.test(feeDetails))
         return "신축 관리비를 확인할 수 없는 실제 사유를 입력해 주세요.";
     }else if(!/^(없음|0\s*원)$/.test(fee) && !/월|정액/.test(fee)){
@@ -1214,6 +1242,8 @@ function buildLegalRows(fd) {
     if(fd.get(group==="residential"?"moveInNegotiable":"nonresMoveInNegotiable")) rows.push(["입주일 협의","가능"]);
     if(group==="warehouse") { const sa=fd.get("siteArea")||"", ba=fd.get("buildingArea")||""; rows.push(["토지면적",sa],["건물면적",ba],["공장·창고 사양",fd.get("factorySpecs")||""]); }
   }
+  if(type==="commercial" && fd.get("nonresActualAccess") && fd.get("nonresCoverFloorNote"))
+    rows.push(["현황 출입",fd.get("nonresActualAccess")],["건축물대장 표제부",fd.get("nonresCoverFloorNote")]);
   return rows.filter(r=>String(r[1]).trim());
 }
 
