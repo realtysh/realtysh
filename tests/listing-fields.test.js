@@ -36,3 +36,31 @@ test("fixed and context detail controls remain type scoped in generated markup",
   assert.match(residential,/id="post-presale-inquiry"[^>]* hidden>/);
  assert.ok(presale.includes("분양권·매물 접수"));
 });
+
+const analyticsV3 = require("../visit-analytics.js");
+const analyticsTest = require("node:test");
+const analyticsAssert = require("node:assert/strict");
+
+analyticsTest("visit periods use Monday and Korean calendar dates, clipped through today", () => {
+  analyticsAssert.deepEqual(analyticsV3.periodDays("2027-01-01","week","2027-01-02"),
+    ["2026-12-28","2026-12-29","2026-12-30","2026-12-31","2027-01-01","2027-01-02"]);
+  analyticsAssert.equal(analyticsV3.periodDays("2028-02-10","month","2028-03-01").length,29);
+  analyticsAssert.deepEqual(analyticsV3.periodDays("2028-02-30","day","2028-03-01"),[]);
+});
+
+analyticsTest("visitor totals deduplicate browsers across sessions but do not classify old records or bots", () => {
+  const map = new Map();
+  const storage = {getItem:key=>map.get(key) || null, setItem:(key,value)=>map.set(key,value)};
+  const uuid = () => "eeee1111-2222-4333-8444-000000000000";
+  const one = analyticsV3.browserDay("2026-12-14",storage,uuid);
+  analyticsAssert.equal(one.repeat,false);
+  analyticsAssert.equal(analyticsV3.browserDay("2026-12-14",storage,uuid).token,one.token);
+  analyticsAssert.equal(analyticsV3.browserDay("2026-12-15",storage,uuid).repeat,true);
+  const day = "2026-12-14", id = "a77e"+one.token+"-", old="a77e1111-2222-4333-8444-000000000002";
+  const e = (session,kind,extra={})=>({dateKey:day,session,kind,...extra});
+  const sessions=[id+"000000000011",id+"000000000012", "a77effff-2222-0333-8444-000000000013",old];
+  const events=sessions.flatMap((session,i)=>[e(session,"visit",{repeat:i>=2}),e(session,"interaction")]);
+  events.push(e(sessions[0],"phone"),e(sessions[1],"chat_listing"),e(sessions[2],"end",{ms:9000}),e("robot","bot"),e("robot","phone"));
+  const out=analyticsV3.summarize(events);
+  analyticsAssert.deepEqual([out.browserVisits,out.newBrowsers,out.returningBrowsers,out.confirmed,out.phone,out.chat_listing,out.engagedElapsed],[2,1,1,4,1,1,9000]);
+});
