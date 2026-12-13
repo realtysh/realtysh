@@ -31,9 +31,45 @@
     };
   }
 
+  // Versioned session IDs remain compatible with the existing Firestore rule.
+  // The random daily prefix deduplicates browser visits within one KST day, not across days.
+  const dailyPrefix = /^a77e([0-9a-f]{4}-[0-9a-f]{4}-0[0-9a-f]{3}-[0-9a-f]{4})-/;
+  function browserDay(day, storage, uuid) {
+    try {
+      const last = JSON.parse(storage.getItem("realtysh-browser-day-v3"));
+      if (last?.day === day && /^[a-f0-9-]{19}$/.test(last.token) && typeof last.repeat === "boolean") return last;
+      const legacy = storage.getItem("realtysh-seen-day");
+      const repeat = Boolean(last?.day && last.day < day) || (/^\d{4}-\d{2}-\d{2}$/.test(legacy || "") && legacy <= day);
+      const token = uuid().slice(4, 23).replace(/^(.{10})./, (_, head) => head + "0");
+      const next = { day, token, repeat };
+      storage.setItem("realtysh-browser-day-v3", JSON.stringify(next));
+      return next;
+    } catch { return null; }
+  }
+  function periodDays(key, mode, today) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || key > today) return [];
+    const selected = new Date(key + "T00:00:00Z");
+    if (!Number.isFinite(+selected) || selected.toISOString().slice(0,10) !== key) return [];
+    const start = new Date(selected), end = new Date(selected);
+    if (mode === "week") {
+      start.setUTCDate(start.getUTCDate() - (start.getUTCDay()+6)%7);
+      end.setTime(+start + 6*86400000);
+    } else if (mode === "month") {
+      start.setUTCDate(1);
+      end.setUTCMonth(end.getUTCMonth()+1,0);
+    }
+    const days = [];
+    for (let t=+start; t<=+end; t+=86400000) {
+      const d = new Date(t).toISOString().slice(0,10);
+      if (d <= today) days.push(d);
+    }
+    return days;
+  }
+
   function summarize(events) {
     const visits = new Map();
     for (const e of events) {
+      if (!e?.session) continue;
       const visit = visits.get(e.session) || {ms:0, contact:{pin:0, detail:0, phone:0, chat:0, messenger:0, chat_top:0, chat_bottom:0, chat_listing:0, chat_created:0}};
       visit.ms = Math.max(visit.ms,e.ms || 0);
       visit.bot ||= e.kind === "bot";
@@ -45,12 +81,21 @@
     }
     const result = {confirmed:0, unique:0, repeat:0, suspected:0, unconfirmed:0, short:0, measured:0, elapsed:0,
       pin:0, detail:0, phone:0, chat:0, messenger:0, chat_top:0, chat_bottom:0, chat_listing:0, chat_created:0, consultationVisits:0, sources:{}, keywords:{}};
-    for (const visit of visits.values()) {
+    const classified = new Map();
+    result.engagedMeasured = 0; result.engagedElapsed = 0;
+    for (const [session,visit] of visits) {
       if (visit.bot) { result.suspected++; continue; }
       if (visit.confirmed) {
         result.confirmed++;
         if (visit.contact.phone || visit.contact.messenger) result.consultationVisits++;
         if (visit.entry) result[visit.entry.repeat ? "repeat" : "unique"]++;
+        if (visit.ended || visit.ms > 0) { result.engagedMeasured++; result.engagedElapsed += visit.ms; }
+        const token = dailyPrefix.exec(session)?.[1];
+        if (token && visit.entry?.dateKey && typeof visit.entry.repeat === "boolean") {
+          const key = visit.entry.dateKey + "/" + token;
+          const previous = classified.get(key);
+          classified.set(key, previous === undefined || previous === visit.entry.repeat ? visit.entry.repeat : null);
+        }
       } else result.unconfirmed++;
       if (visit.ended) {
         result.measured++;
@@ -67,6 +112,10 @@
         }
       }
     }
+    result.newBrowsers = [...classified.values()].filter(v => v === false).length;
+    result.returningBrowsers = [...classified.values()].filter(v => v === true).length;
+    result.classified = result.newBrowsers + result.returningBrowsers;
+    result.browserVisits = classified.size;
     return result;
   }
 
@@ -75,20 +124,20 @@
   }
   let active;
   function start(db, enabled) {
-    if (active || !enabled() || !globalThis.crypto?.randomUUID) return;
+    if (active || !enabled() || !globalThis.crypto?.randomUUID || suspected()) return;
     const now = Date.now();
     const day = dateKey(now);
-    const bot = suspected();
     const sessionKey = "realtysh-analytics-session";
     let prior = null;
-    if (!bot) {
-      try {
-        prior = JSON.parse(sessionStorage.getItem(sessionKey));
-        localStorage.removeItem("hyunjin-anon-visitor-id");
-      } catch {}
-    }
+    try {
+      prior = JSON.parse(sessionStorage.getItem(sessionKey));
+      localStorage.removeItem("hyunjin-anon-visitor-id");
+    } catch {}
     if (prior?.day !== day || now-prior.last >= sessionGap) prior = null;
-    const id = prior?.id || crypto.randomUUID();
+    let browser;
+    try { browser = browserDay(day, localStorage, () => crypto.randomUUID()); } catch {}
+    const randomId = crypto.randomUUID();
+    const id = prior?.id || (browser ? "a77e" + browser.token + "-" + randomId.slice(24) : randomId);
     const baseMs = prior?.ms || 0;
     let foregroundMs = 0;
     let visibleSince = document.hidden ? null : performance.now();
@@ -115,14 +164,14 @@
       db.collection("visitMetrics").add(payload).catch(() => {});
     }
     let repeat = false;
-    if (!prior && !bot) {
+    if (!prior) {
       try {
         repeat = localStorage.getItem("realtysh-seen-day") === day;
         localStorage.setItem("realtysh-seen-day",day);
       } catch {}
     }
-    active = {send:bot ? () => {} : send};
-    if (bot) { send("bot",attribution(location.href,document.referrer)); return; }
+    if (browser) repeat = browser.repeat;
+    active = {send};
     if (!prior) send("visit",{...attribution(location.href,document.referrer),repeat});
     remember();
 
@@ -141,7 +190,7 @@
       const placement = event.target.closest?.("[data-consult-chat]")?.dataset.consultChat;
       if (["top", "bottom", "listing"].includes(placement)) send("chat_" + placement);
       if (event.target.closest?.("[data-map-group-kind]")) send("pin");
-      if (event.target.closest?.(".hyunjin-card-call")) send("chat");
+      if (!placement && event.target.closest?.(".hyunjin-card-call")) send("chat");
     },true);
     document.addEventListener("visibilitychange",() => {
       if (document.hidden && visibleSince !== null) {
@@ -162,7 +211,7 @@
     },30000);
 
   }
-  const api = {chatCreated:() => active?.send("chat_created"),messenger:() => active?.send("messenger"),safeKeyword,attribution,summarize,start,suspected,detail:() => active?.send("detail")};
+  const api = {chatCreated:() => active?.send("chat_created"),messenger:() => active?.send("messenger"),safeKeyword,attribution,summarize,periodDays,browserDay,start,suspected,detail:() => active?.send("detail")};
   if (typeof module === "object") module.exports = api;
   else window.realtyshAnalytics = api;
 })();
