@@ -37,6 +37,8 @@ const adminTodayVisitors = document.querySelector("#admin-today-visitors");
 const adminTodayComments = document.querySelector("#admin-today-comments");
 const statsDialog = document.querySelector("#stats-dialog");
 const statsDate = document.querySelector("#stats-date");
+const statsPeriod = document.querySelector("#stats-period");
+const statsDays = document.querySelector("#stats-days");
 const statsStatus = document.querySelector("#stats-status");
 const statsSummary = document.querySelector("#stats-summary");
 const statsList = document.querySelector("#stats-list");
@@ -455,10 +457,14 @@ async function loadAdminTodayStats() {
 
   // 오늘 방문자 수: 방문 상세(visitorEvents)를 기준으로 집계
   try {
-    const visitsSnap = await database.collection("visitorEvents").where("dateKey", "==", dateKey).get();
-    const metrics = await database.collection("visitMetrics").where("dateKey", "==", dateKey).get();
+    const [visitsSnap, metrics] = await Promise.all([
+      database.collection("visitorEvents").where("dateKey", "==", dateKey).get(),
+      database.collection("visitMetrics").where("dateKey", "==", dateKey).get()
+    ]);
     const summary = window.realtyshAnalytics?.summarize(metrics.docs.map(doc => doc.data()));
-    adminTodayVisitors.textContent = String(metrics.size ? summary?.unique || 0 : visitsSnap.size || 0);
+    adminTodayVisitors.textContent = summary?.browserVisits ? summary.browserVisits + "명"
+      : summary?.confirmed ? summary.confirmed + "세션 (기존)"
+      : visitsSnap.size ? visitsSnap.size + "건 (기존)" : "기록 없음";
   } catch (error) {
     console.warn("오늘 방문자 수를 불러오지 못했습니다.", error);
     adminTodayVisitors.textContent = "확인 실패";
@@ -513,41 +519,73 @@ function ensureSearchStatsSection() {
   return list;
 }
 
+let statsRequest = 0;
 async function loadStatsForDate(dateKey) {
   if (!database || !isAdmin || !statsStatus || !statsSummary || !statsList) return;
+  const request = ++statsRequest;
+  const analytics = window.realtyshAnalytics;
+  const mode = statsPeriod?.value || "day";
+  const days = analytics.periodDays(dateKey, mode, getKoreaDateKey());
+  statsSummary.replaceChildren(); statsList.replaceChildren(); statsDays?.replaceChildren();
+  if (statsVisits) statsVisits.replaceChildren(); if (statsSearches) statsSearches.replaceChildren();
+  if (!days.length) { statsStatus.textContent = "오늘 또는 이전 날짜를 선택해 주세요."; return; }
+  const first = days[0], last = days.at(-1);
   statsStatus.textContent = "통계를 불러오는 중입니다.";
   ensureSearchStatsSection();
-  statsSummary.replaceChildren(); statsList.replaceChildren(); if (statsVisits) statsVisits.replaceChildren(); if (statsSearches) statsSearches.replaceChildren();
   try {
-    const range = getKoreaDateRange(dateKey);
-    const [statsSnap, commentsSnap, visitsSnap, searchesSnap, metricsSnap] = await Promise.all([
-      database.collection("dailyStats").doc(dateKey).get(),
-      database.collectionGroup("comments").where("createdAt", ">=", range.start).where("createdAt", "<", range.end).get(),
-      database.collection("visitorEvents").where("dateKey", "==", dateKey).get(),
-      database.collection("searchEvents").where("dateKey", "==", dateKey).get(),
-      database.collection("visitMetrics").where("dateKey", "==", dateKey).get()
+    const metricRange = ref => mode === "day" ? ref.where("dateKey", "==", first)
+      : ref.where("dateKey", ">=", first).where("dateKey", "<=", last);
+    const start = getKoreaDateRange(first).start, end = getKoreaDateRange(last).end;
+    const [statsDocs, commentsSnap, visitsSnap, searchesSnap, metricsSnap] = await Promise.all([
+      Promise.all(days.map(day => database.collection("dailyStats").doc(day).get())),
+      database.collectionGroup("comments").where("createdAt", ">=", start).where("createdAt", "<", end).get().catch(() => null),
+      metricRange(database.collection("visitorEvents")).get(),
+      metricRange(database.collection("searchEvents")).get().catch(() => null),
+      metricRange(database.collection("visitMetrics")).get()
     ]);
-    const data = statsSnap.exists ? statsSnap.data() : {};
-    // 방문 상세(visitorEvents)를 방문자 수의 기준으로 사용합니다.
-    // dailyStats.visitors 증가가 규칙상 실패하더라도 상세 기록이 있으면 정확히 집계됩니다.
-    const visitors = visitsSnap.size || 0;
-    const comments = commentsSnap.size || 0;
-    const dailyViews = extractDailyPostViews(data);
-    const cards = [["방문자", visitors + "명"], ["댓글", comments + "개"], ["매물 조회", dailyViews.reduce((s,x)=>s+x.views,0) + "회"]];
+    if (request !== statsRequest || !isAdmin) return;
+    const viewCounts = new Map(), events = metricsSnap.docs.map(doc => doc.data()), daysWithRecords = new Map();
+    const legacyByDay = new Map();
+    for (const doc of visitsSnap.docs) {
+      const day = doc.data().dateKey;
+      legacyByDay.set(day, (legacyByDay.get(day) || 0)+1);
+    }
+    for (const event of events) {
+      if (!daysWithRecords.has(event.dateKey)) daysWithRecords.set(event.dateKey, []);
+      daysWithRecords.get(event.dateKey).push(event);
+    }
+    for (const [i,doc] of statsDocs.entries()) {
+      if (!doc.exists) continue;
+      if (!legacyByDay.has(days[i]) && Number(doc.data().visitors) > 0) legacyByDay.set(days[i], Number(doc.data().visitors));
+      for (const {postId,views} of extractDailyPostViews(doc.data())) {
+        viewCounts.set(postId, (viewCounts.get(postId) || 0)+views);
+      }
+    }
+    const dailyViews = [...viewCounts].map(([postId,views]) => ({postId,views})).sort((a,b) => b.views-a.views || a.postId.localeCompare(b.postId));
+    const m = analytics.summarize(events);
+    const count = (value, available, unit = "회") => available ? value.toLocaleString("ko-KR")+unit : "기록 없음";
+    const clickCount = m.chat + m.chat_top + m.chat_bottom + m.chat_listing;
+    const cards = [
+      [mode === "day" ? "방문자 (브라우저 기준)" : "일별 방문자 합계 (브라우저 기준)", count(m.browserVisits,m.browserVisits,"명")],
+      ["신규 방문자", count(m.newBrowsers,m.classified,"명")],
+      ["재방문자", count(m.returningBrowsers,m.classified,"명")],
+      ["재방문율", m.classified ? (100*m.returningBrowsers/m.classified).toFixed(1)+"%" : "기록 없음"],
+      ["평균 체류시간", count(Math.round(m.engagedElapsed/(m.engagedMeasured || 1)/1000),m.engagedMeasured,"초")],
+      ["전화 상담 버튼 클릭", count(m.phone,m.confirmed || m.phone)],
+      ["채팅 상담 버튼 클릭", count(clickCount,m.confirmed || clickCount)],
+      ["매물 조회", count(dailyViews.reduce((sum,row)=>sum+row.views,0),dailyViews.length)],
+      ["활동 확인 세션", count(m.confirmed,metricsSnap.size)],
+      ["기존 방문 기록", count([...legacyByDay.values()].reduce((sum,n)=>sum+n,0),legacyByDay.size,"건")],
+      ["댓글", count(commentsSnap?.size || 0,commentsSnap,"개")]
+    ];
     if (metricsSnap.size) {
-      const m = window.realtyshAnalytics.summarize(metricsSnap.docs.map(doc => doc.data()));
-      cards[0] = ["기존 방식 방문", visitors + "건"];
-      cards.push(["활동 확인 방문", m.confirmed + "회"], ["첫 브라우저 방문", m.unique + "회"],
-        ["재방문", m.repeat + "회"], ["자동접속 의심", m.suspected + "회"], ["활동 미확인", m.unconfirmed + "회"],
-        ["평균 체류", m.measured ? Math.round(m.elapsed/m.measured/1000) + "초" : "—"],
-        ["5초 이내 이탈", m.short + " / " + m.measured + "회"], ["지도 핀 클릭", m.pin + "회"],
-        ["상세 열람", m.detail + "회"], ["전화 클릭", m.phone + "회"], ["채팅 버튼 클릭", m.chat + "회"],
-        ["PC 상단 채팅 클릭", m.chat_top + "회"], ["모바일 하단 채팅 클릭", m.chat_bottom + "회"],
-        ["매물별 채팅 클릭", m.chat_listing + "회"], ["채팅창 열림", m.messenger + "회"], ["새 채팅 생성", m.chat_created + "회"], ["네이버 유료 태그", (m.sources["naver-paid"] || 0) + "회"],
-        ["네이버 일반검색 추정", (m.sources["naver-organic"] || 0) + "회"], ["네이버 기타·미분류",
-          ((m.sources["naver-referral"] || 0)+(m.sources["naver-unknown"] || 0)) + "회"]);
-      const terms = Object.entries(m.keywords).sort((a,b) => b[1]-a[1]).map(([term,count]) => term + " " + count + "회");
-      if (terms.length) cards.push(["네이버 유입 검색어", terms.join(", ")]);
+      cards.push(["자동접속 의심 (제외)", m.suspected + "회"], ["활동 미확인 (방문자에서 제외)", m.unconfirmed+"회"],
+        ["지도 핀 클릭", m.pin+"회"], ["상세 열람", m.detail+"회"],
+        ["PC 상단 채팅 클릭", m.chat_top+"회"], ["모바일 하단 채팅 클릭", m.chat_bottom+"회"],
+        ["매물별 채팅 클릭", m.chat_listing+"회"], ["채팅창 열림", m.messenger+"회"],
+        ["새 채팅 생성", m.chat_created+"회"], ["네이버 유료 태그", (m.sources["naver-paid"] || 0)+"회"],
+        ["네이버 일반검색 추정", (m.sources["naver-organic"] || 0)+"회"], ["네이버 기타·미분류",
+          ((m.sources["naver-referral"] || 0)+(m.sources["naver-unknown"] || 0))+"회"]);
     }
 
     const compare = document.createElement("button");
@@ -592,9 +630,28 @@ async function loadStatsForDate(dateKey) {
       const strong=document.createElement("strong"); strong.textContent=value;
       card.append(small,strong); statsSummary.append(card);
     });
+    if (statsDays && mode !== "day") {
+      const heading = document.createElement("h3");
+      heading.textContent = "날짜별 방문";
+      statsDays.append(heading);
+      for (const day of days) {
+        const daily = analytics.summarize(daysWithRecords.get(day) || []);
+        const row = document.createElement("div");
+        row.className = "stats-list-row";
+        const label = document.createElement("strong"); label.textContent = day;
+        const value = document.createElement("span");
+        value.textContent = daily.browserVisits
+          ? "방문자 " + daily.browserVisits + "명 · 재방문 " + (daily.classified ? daily.returningBrowsers+"명" : "미분류")
+          : "새 방문자 집계 없음";
+        const old = document.createElement("small");
+        old.textContent = legacyByDay.has(day) ? "기존 기록 "+legacyByDay.get(day)+"건"
+          : daily.confirmed ? "활동 세션 "+daily.confirmed+"회" : "";
+        row.append(label,value,old); statsDays.append(row);
+      }
+    }
     if (!dailyViews.length) {
       const empty=document.createElement("p"); empty.className="stats-empty";
-      empty.textContent="이 날짜에 저장된 매물별 조회 기록이 없습니다."; statsList.append(empty);
+      empty.textContent="이 기간에 저장된 매물별 조회 기록이 없습니다."; statsList.append(empty);
     } else {
       dailyViews.forEach((item,index) => {
         const post=posts.find(entry=>entry.id===item.postId);
@@ -605,7 +662,11 @@ async function loadStatsForDate(dateKey) {
         row.append(rank,title,count); statsList.append(row);
       });
     }
-    if (statsVisits) {
+    if (statsVisits && mode !== "day") {
+      const detailNote = document.createElement("p"); detailNote.className = "stats-empty";
+      detailNote.textContent = "개별 방문 상세는 일별 보기에서 확인할 수 있습니다."; statsVisits.append(detailNote);
+    }
+    if (statsVisits && mode === "day") {
       const visits = visitsSnap.docs.map(doc => doc.data()).sort((a,b) => {
         const at=a.createdAt?.seconds||0, bt=b.createdAt?.seconds||0; return at-bt;
       });
@@ -626,9 +687,9 @@ async function loadStatsForDate(dateKey) {
         });
       }
     }
-    if (statsSearches) {
+    if (statsSearches && searchesSnap) {
       const grouped = new Map();
-      searchesSnap.docs.forEach(doc => {
+      (searchesSnap?.docs || []).forEach(doc => {
         const item = doc.data();
         const keyword = window.realtyshAnalytics?.safeKeyword(item.keyword);
         if (!keyword) return;
@@ -641,7 +702,7 @@ async function loadStatsForDate(dateKey) {
       const rows = [...grouped.entries()].sort((a,b) => b[1].count-a[1].count || a[0].localeCompare(b[0], "ko"));
       if (!rows.length) {
         const empty=document.createElement("p"); empty.className="stats-empty";
-        empty.textContent="이 날짜에는 홈페이지 검색어 기록이 없습니다."; statsSearches.append(empty);
+        empty.textContent="이 기간에는 홈페이지 검색어 기록이 없습니다."; statsSearches.append(empty);
       } else {
         rows.forEach(([keyword, info], index) => {
           const row=document.createElement("div"); row.className="stats-list-row";
@@ -654,8 +715,10 @@ async function loadStatsForDate(dateKey) {
         });
       }
     }
-    statsStatus.textContent=dateKey + " 통계";
+    statsStatus.textContent = (first === last ? first : first + " ~ " + last) + " (한국시간)"
+      + (m.classified && m.classified !== m.browserVisits ? " · 일부 방문 유형 미분류" : "");
   } catch (error) {
+    if (request !== statsRequest || !isAdmin) return;
     console.error("날짜별 통계를 불러오지 못했습니다.", error);
     statsStatus.textContent="통계를 불러오지 못했습니다. Firestore 규칙을 확인해 주세요.";
   }
@@ -663,7 +726,8 @@ async function loadStatsForDate(dateKey) {
 
 function openStatsDialog() {
   if (!isAdmin || !statsDialog || !statsDate) return;
-  statsDate.value = statsDate.value || getKoreaDateKey();
+  statsDate.max = getKoreaDateKey();
+  statsDate.value = statsDate.value || statsDate.max;
   statsDialog.showModal(); loadStatsForDate(statsDate.value);
 }
 
@@ -900,6 +964,7 @@ if (window.location.hash === "#homes") showListings("all");
 adminTodayStats?.addEventListener("click", openStatsDialog);
 document.querySelector("#close-stats-dialog")?.addEventListener("click", () => statsDialog?.close());
 statsDate?.addEventListener("change", () => { if (statsDate.value) loadStatsForDate(statsDate.value); });
+statsPeriod?.addEventListener("change", () => { if (statsDate?.value) loadStatsForDate(statsDate.value); });
 
 postCreateButton.addEventListener("click", () => openPostForm());
 
