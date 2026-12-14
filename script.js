@@ -64,6 +64,13 @@ let auth = null;
 let posts = [];
 let isAdmin = false;
 let selectedKind = "all";
+const lotteSignatureHash = "#lotte-signature";
+const lotteSignatureTitle = /시흥\s*롯데캐슬\s*시그니처\s*\(?[12]\s*(?:블럭|블록|BL)(?![a-z0-9])/i;
+function isLotteSignaturePresale(post, propertyRows) {
+  if (post.propertyType !== "presale") return false;
+  const project = propertyRows.find(([label]) => /^(단지명|단지·사업명)$/.test(label))?.[1];
+  return lotteSignatureTitle.test(String(project || "")) || lotteSignatureTitle.test(String(post.title || ""));
+}
 let editingPostId = null;
 let requestedEditHandled = false;
 let currentBrokerTable = [];
@@ -111,6 +118,7 @@ function createPostCard(post) {
   const tail=eok&&priceClean.slice(eok.index+eok[0].length).trim().match(/^([0-9.]+)/);
   card.dataset.marketPrice=eok||man?String((eok?Number(eok[1])*10000:0)+(man?Number(man[1]):tail?Number(tail[1]):0)):'';
   const propertyRows = normalizePropertyTable(post.propertyTable);
+  card.dataset.lotteSignature = String(isLotteSignaturePresale(post, propertyRows));
   const areaRow=propertyRows.find(row=>String(row[0]).trim()==='면적');
   const areaText=String(areaRow?.[1]||'');
   const areaMatch=areaText.match(/전용\s*([0-9.]+)/)||areaText.match(/([0-9.]+)\s*(?:㎡|m²)/);
@@ -231,7 +239,9 @@ function updateListings() {
   [...propertyGrid.children].forEach((card) => {
     const matchesQuery = card.dataset.search.includes(query);
     const matchesDeal = deal === "all" || card.dataset.deal === deal;
-    const matchesKind = selectedKind === "all" || card.dataset.kind === selectedKind;
+    const matchesKind = selectedKind === "lotteSignature"
+      ? card.dataset.lotteSignature === "true"
+      : selectedKind === "all" || card.dataset.kind === selectedKind;
     const within=(value,minId,maxId)=>{const lo=document.getElementById(minId)?.value||'',hi=document.getElementById(maxId)?.value||'';return (!lo&&!hi)||(value!==''&&(!lo||Number(value)>=Number(lo))&&(!hi||Number(value)<=Number(hi)));};
     const address = card.dataset.mapAddress || "";
     const matchesRegion = !region || (region === "other" ? !/(?:신천동|대야동|은행동)/.test(address) : address.includes(region));
@@ -263,7 +273,9 @@ function showListings(kind = selectedKind) {
     button.classList.toggle("is-active", isActive);
     button.setAttribute("aria-pressed", String(isActive));
   });
-  homesTitle.textContent = `${postTypes[selectedKind]} 매물`;
+  homesTitle.textContent = selectedKind === "lotteSignature"
+    ? "시흥 롯데캐슬 시그니처 1·2블럭 분양권 매물"
+    : `${postTypes[selectedKind]} 매물`;
   updateListings();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -951,15 +963,33 @@ document.querySelectorAll('a[href="#top"], a[href="#contact"]').forEach((link) =
   });
 });
 
-window.addEventListener("popstate", () => {
-  if (window.location.hash === "#homes") showListings("all");
+function openLotteSignature() {
+  searchForm.reset();
+  document.getElementById("market-region").value = "";
+  window.marketInfo?.close();
+  showListings("lotteSignature");
+}
+
+document.querySelector(".lotte-listings-banner")?.addEventListener("click", (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (location.hash !== lotteSignatureHash) history.pushState(null, "", lotteSignatureHash);
+  openLotteSignature();
+  homesTitle.setAttribute("tabindex", "-1");
+  homesTitle.focus({ preventScroll: true });
+});
+
+function restoreMarketRoute() {
+  if (location.hash === lotteSignatureHash) openLotteSignature();
+  else if (location.hash === "#homes") showListings("all");
   else {
     showHome();
     if (window.location.hash === "#contact") officeCardSection.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-});
+}
 
-if (window.location.hash === "#homes") showListings("all");
+window.addEventListener("popstate", restoreMarketRoute);
+if (location.hash === lotteSignatureHash || location.hash === "#homes") restoreMarketRoute();
 
 adminTodayStats?.addEventListener("click", openStatsDialog);
 document.querySelector("#close-stats-dialog")?.addEventListener("click", () => statsDialog?.close());
@@ -1584,7 +1614,7 @@ function openInquiryForm() {
   inquiryForm.hidden = false; inquirySuccess.hidden = true; inquiryForm.reset(); inquiryStatus.textContent = ""; inquiryDialog.showModal();
 }
 document.querySelector("#open-inquiry")?.addEventListener("click", openInquiryForm);
-document.querySelector("#hero-open-inquiry")?.addEventListener("click", openInquiryForm);
+document.querySelector("#market-inquiry")?.addEventListener("click", openInquiryForm);
 // 매수 상담은 다른 페이지로 이동하지 않고 채널톡 메신저를 엽니다.
 function openBuyerChat() {
   if (typeof window.ChannelIO === "function") {
