@@ -1385,3 +1385,22 @@ button { color: inherit; }
   .all-listings-icon { font-size: 20px; }
   .all-listings-note { flex-basis: 100%; border-left: 0; margin: 0; padding: 0 0 0 30px; font-size: 12px; }
 }
+
+/* Main sign only. Regular webfont distributed by the MaruBuri maker, NAVER. */
+@font-face {
+  font-family: "Maru Buri";
+  src: url("https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+#home-view #hero-title {
+  font-family: "Maru Buri", var(--serif);
+  font-weight: 400;
+  color: #f7f0dc;
+  letter-spacing: .09em;
+}
+#home-view .hero-description,
+#contact .office-card-tagline {
+  color: #e5cb90;
+}
