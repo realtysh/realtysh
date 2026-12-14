@@ -1350,3 +1350,38 @@ button { color: inherit; }
   #home-view .category-icon { font-size: 33px; }
   #home-view .category-label, .lotte-banner-link { font-size: 16px !important; }
 }
+
+#listing-view #map-return-all:not([hidden]) {
+  border-color: #17664d;
+  background: #f3faf7;
+  color: #075443;
+  font-weight: 700;
+}
+.lotte-map-pin { display: grid; align-content: center; justify-items: center; gap: 1px; }
+.lotte-map-pin-building { font-size: 10px; line-height: 1.15; }
+.lotte-map-pin-count { font-size: 16px; line-height: 1; }
+#home-view .all-listings-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 950px;
+  margin: 0 auto 18px;
+  padding: 16px 23px;
+  border: 1px solid #f0cc74;
+  border-radius: 13px;
+  background: linear-gradient(120deg, #fff1be, #f5cd70);
+  color: #163a29;
+  text-align: left;
+  text-decoration: none;
+}
+#home-view .all-listings-banner:hover { background: #ffeb9e; }
+#home-view .all-listings-banner:focus-visible { outline: 3px solid #ffe6a0; outline-offset: 4px; }
+.all-listings-icon { font-size: 25px; }
+.all-listings-banner strong { font-size: clamp(17px, 2.2vw, 27px); line-height: 1.25; }
+.all-listings-note { margin-left: auto; padding-left: 16px; border-left: 1px solid #867347; font-size: 14px; }
+@media (max-width: 600px) {
+  #home-view .all-listings-banner { gap: 10px; padding: 13px 12px; flex-wrap: wrap; }
+  .all-listings-icon { font-size: 20px; }
+  .all-listings-note { flex-basis: 100%; border-left: 0; margin: 0; padding: 0 0 0 30px; font-size: 12px; }
+}

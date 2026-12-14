@@ -2,11 +2,13 @@
   const get = (id) => document.getElementById(id);
   const isMobile = () => matchMedia("(max-width:760px)").matches;
   const initialLevel = 6;
+  const initialCenter = () => new kakao.maps.LatLng(37.439, 126.786);
   const maximumLevel = 9;
   const addressCache = new Map();
   const buildingCache = new Map();
   let map, geocoder, places, timer, observer, lastSize;
   let markers = [], sequence = 0, renderedLevel, satellite = false, cadastral = false;
+  let activeMode = "standard", standardViewport, needsLotteBounds = false;
 
   function addressKey(address) {
     return String(address || "").normalize("NFKC")
@@ -156,6 +158,7 @@
       key: "building:" + item.group.key + ":" + item.number,
       label: item.group.complex + " " + item.number + "동",
       kind: "동",
+      number: item.number,
       cards: item.cards,
       position: item.position,
     }));
@@ -213,6 +216,16 @@
     const anchor = document.createElement("div");
     anchor.style.cssText = "position:relative;width:44px;height:44px;pointer-events:none";
     pin.style.pointerEvents = "auto";
+    if (activeMode === "lotte" && group.number) {
+      const label = document.createElement("span");
+      label.className = "lotte-map-pin-building";
+      label.textContent = group.number + "동";
+      const count = document.createElement("span");
+      count.className = "lotte-map-pin-count";
+      count.textContent = group.cards.length;
+      pin.className = "lotte-map-pin";
+      pin.replaceChildren(label, count);
+    }
     let position = group.position;
     if (offset.x || offset.y) {
       const projection = map.getProjection();
@@ -241,27 +254,60 @@
     return new kakao.maps.CustomOverlay({ position, content: anchor, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3, clickable: true });
   }
 
+  function syncMapMode() {
+    const desiredMode = window.getMarketMapMode?.() || "standard";
+    if (desiredMode === activeMode) return;
+    activeMode = desiredMode;
+    markers.forEach((marker) => marker.setMap(null));
+    markers = [];
+    if (activeMode === "lotte") {
+      standardViewport = { center: map.getCenter(), level: map.getLevel() };
+      needsLotteBounds = true;
+    } else {
+      needsLotteBounds = false;
+      map.setLevel(standardViewport?.level ?? initialLevel);
+      map.setCenter(standardViewport?.center ?? initialCenter());
+    }
+  }
+
+  function fitLotteGroups(groups) {
+    const bounds = new kakao.maps.LatLngBounds();
+    groups.forEach((group) => bounds.extend(group.position));
+    const margin = isMobile() ? 56 : 72;
+    map.setBounds(bounds, margin, margin, margin, margin);
+    if (map.getLevel() < 2) map.setLevel(2);
+  }
+
   function refresh() {
     clearTimeout(timer);
     const token = ++sequence;
     timer = setTimeout(async () => {
       if (!map || !get("market-map").clientWidth || !get("market-map").clientHeight) return;
+      syncMapMode();
+      const presentation = activeMode;
       const eligible = [...document.querySelectorAll('#property-grid .property-card[data-map-eligible="true"]')];
       const cards = eligible.filter((card) => /(?:로|길|동|리)\s*\d/.test(card.dataset.mapAddress || ""));
       const complexes = await complexGroups(cards);
       if (token !== sequence) return;
       const level = map.getLevel();
-      const groups = level >= 8 ? regionalGroups(complexes) : level <= 3 ? await detailedGroups(complexes) : complexes;
-      if (token !== sequence || level !== map.getLevel()) return;
+      const groups = presentation === "lotte" ? await detailedGroups(complexes)
+        : level >= 8 ? regionalGroups(complexes) : level <= 3 ? await detailedGroups(complexes) : complexes;
+      if (token !== sequence || (window.getMarketMapMode?.() || "standard") !== presentation) return;
+      if (presentation === "lotte" && needsLotteBounds && groups.length) {
+        needsLotteBounds = false;
+        fitLotteGroups(groups);
+      } else if (presentation !== "lotte" && level !== map.getLevel()) return;
       const offsets = markerOffsets(groups);
       const nextMarkers = groups.map((group, index) => overlay(group, offsets[index]));
       nextMarkers.forEach((marker) => marker.setMap(map));
       markers.forEach((marker) => marker.setMap(null));
       markers = nextMarkers;
-      renderedLevel = level;
-      get("market-map").dataset.mapLevel = level;
+      renderedLevel = map.getLevel();
+      get("market-map").dataset.mapLevel = renderedLevel;
+      get("market-map").dataset.mapMode = presentation;
       const count = groups.reduce((sum, group) => sum + group.cards.length, 0);
-      const grouping = level >= 8 ? "지역별" : level <= 3 ? "동별·단지별" : "단지별";
+      const grouping = presentation === "lotte" ? "롯데캐슬 1·2블럭 동별"
+        : level >= 8 ? "지역별" : level <= 3 ? "동별·단지별" : "단지별";
       const unmapped = eligible.length - count;
       get("map-status").textContent = "지도 매물 " + count + "개 / 위치 " + groups.length + "곳 · " + grouping
         + (unmapped ? " · 지도에 표시할 위치 미확인 " + unmapped + "개" : "");
@@ -274,7 +320,7 @@
     const box = get("market-map");
     if (!box.clientWidth || !box.clientHeight) return;
     if (!map) {
-      map = new kakao.maps.Map(box, { center: new kakao.maps.LatLng(37.439, 126.786), level: initialLevel });
+      map = new kakao.maps.Map(box, { center: initialCenter(), level: initialLevel });
       map.setMaxLevel(maximumLevel);
       map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
       geocoder = new kakao.maps.services.Geocoder();
