@@ -53,6 +53,8 @@
           position: new kakao.maps.LatLng(Number(hit.y), Number(hit.x)),
           addressKeys: new Set([address, hit.address?.address_name, hit.road_address?.address_name].filter(Boolean).map(addressKey)),
           region,
+          searchRegion: hit.address?.region_2depth_name || hit.road_address?.region_2depth_name || "",
+          searchDong: hit.address?.region_3depth_h_name || hit.address?.region_3depth_name || hit.road_address?.region_3depth_name || "",
           parcelKey: addressKey(hit.address?.address_name || hit.road_address?.address_name || address),
         });
       });
@@ -324,6 +326,11 @@
       map.setMaxLevel(maximumLevel);
       map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
       geocoder = new kakao.maps.services.Geocoder();
+      window.lookupMarketSearchLocations = async (addresses) => new Map(await inBatches(addresses, async (address) => {
+        const hit = await locate(address);
+        return [address, { region: hit?.searchRegion, dong: hit?.searchDong }];
+      }));
+      window.dispatchEvent(new Event("market-search-locations-ready"));
       if (kakao.maps.services.Places) places = new kakao.maps.services.Places();
       kakao.maps.event.addListener(map, "idle", () => {
         if (map.getLevel() !== renderedLevel) refresh();
@@ -340,11 +347,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    const filter = get("market-filter-toggle");
-    filter.onclick = () => {
-      const open = get("property-search").classList.toggle("filters-open");
-      filter.setAttribute("aria-expanded", String(open));
-    };
     get("map-road-close").onclick = () => {
       get("map-road-wrap").hidden = true;
       get("map-road").replaceChildren();
