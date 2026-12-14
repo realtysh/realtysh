@@ -121,7 +121,8 @@
     const cadastral = document.querySelector(".map-switch #map-cadastral");
     if (cadastral) {
       top.classList.add("consult-map-top");
-      cadastral.after(top);
+      const control = document.querySelector(".map-switch #map-sort-control") || cadastral;
+      control.after(top);
     } else {
       header.append(top);
     }

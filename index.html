@@ -36,7 +36,7 @@
     "url": "https://realtysh.com/"
   }
   </script>
-<script src="channel-chat.js?v=20261212-detail" defer></script>
+<script src="channel-chat.js?v=20261212-detail&amp;sort=1" defer></script>
 <style>
 .market-tabs{display:flex;overflow-x:auto;gap:0;border-bottom:1px solid #ddd;background:#fff}.market-tabs .category-button{display:block;flex:0 0 auto;width:auto;min-height:44px;padding:12px 16px;border:0;border-radius:0;background:white;color:#222;box-shadow:none;font-size:15px}.market-tabs .is-active{color:#087a46;border-bottom:3px solid #087a46;font-weight:700}#listing-view .search-section{padding:16px 4%;margin:0;max-width:none}#listing-view .homes-section{padding-top:12px}#listing-view .property-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.market-regions{display:flex;gap:6px;overflow:auto;padding:10px 0}.market-regions button{white-space:nowrap;padding:8px 12px;border:1px solid #ddd;background:#fff;border-radius:5px;color:#222}.market-regions button[aria-pressed=true]{border-color:#087a46;color:#087a46;background:#eef9f2}.market-contact{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:center;background:white;border-top:1px solid #ddd;padding:8px;gap:8px}.market-contact a,.market-contact button{background:#087a46;color:white;border:0;border-radius:6px;padding:12px 20px;text-decoration:none;font-weight:bold}body{padding-bottom:65px}@media(max-width:600px){.market-tabs .category-button{padding:12px 10px;font-size:14px}.market-contact a,.market-contact button{flex:1;text-align:center}}
 </style><style>.market-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}.market-layout #property-grid{grid-template-columns:1fr}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{padding:10px;border:1px solid #aaa;border-radius:5px;background:white;color:#222}#market-map-panel{position:sticky;top:12px;align-self:start;background:white;color:#222;padding:8px}#map-toggle{display:none}@media(max-width:760px){.market-layout{display:block}#market-map-panel{display:none;position:static}.market-layout.map-mode #market-map-panel{display:block}.market-layout.map-mode #property-grid{display:none}#map-toggle{display:block}}</style><style>
@@ -80,9 +80,21 @@
 #market-search-panel select:focus-visible,#market-search-panel button:focus-visible { outline:2px solid #087a46; outline-offset:2px; }
 #market-search-panel .search-submit { min-height:42px; padding:7px 13px; border-radius:7px; background:#06482f; color:#fff; font-size:14px; white-space:nowrap; }
 #market-search-panel .search-submit:hover { background:#053b28; }
-#market-search-panel .market-sort-row { display:flex; justify-content:flex-end; border-top:1px solid #cdd6c9; margin-top:14px; padding-top:10px; }
-#market-search-panel .market-sort-label { display:flex; align-items:center; gap:12px; font-size:14px; font-weight:700; }
-#market-search-panel .market-sort-label select { width:clamp(132px,18vw,192px); }
+#listing-view .map-switch :is(#map-satellite,#map-cadastral,.market-sort-control,.consult-map-top) {
+  box-sizing:border-box; height:44px; min-height:44px; margin:0; flex:0 0 auto; white-space:nowrap;
+}
+#listing-view .map-switch .market-sort-control {
+  display:grid; align-content:center; padding:3px 8px; border:1px solid #aaa; border-radius:5px; background:#fff; color:#222;
+}
+#listing-view .map-switch .market-sort-control span { font-size:10px; font-weight:700; line-height:1.1; }
+#listing-view .map-switch .market-sort-control select { border:0; background:#fff; color:inherit; font:inherit; font-size:14px; font-weight:700; cursor:pointer; line-height:1.15; }
+#listing-view .map-switch .market-sort-control:focus-within { outline:2px solid #087a46; outline-offset:2px; }
+#listing-view .map-switch .consult-map-top { display:inline-flex; align-items:center; justify-content:center; padding:5px 12px; border:0; border-radius:8px; background:#ffdf00; color:#171717; font-size:14px; }
+@media(max-width:760px) {
+  #listing-view .map-switch .market-sort-control { padding-inline:6px; }
+  #listing-view .map-switch .market-sort-control select { font-size:12px; }
+  #listing-view .map-switch .consult-map-top { padding-inline:7px; font-size:12px; }
+}
 #market-search-panel .market-search-help { margin:8px 0 0; font-size:12px; }
 @media(max-width:860px) {
   #market-search-panel .market-search-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -175,12 +187,6 @@
             <button class="search-submit" type="submit"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5 5" stroke-linecap="round"/></svg>매물 검색</button>
           </form>
           <p class="market-search-help" id="market-search-help" role="alert" hidden></p>
-          <div class="market-sort-row">
-            <label class="market-sort-label">정렬 방식<select id="market-sort">
-              <option value="price-desc">높은가격순</option><option value="price-asc">낮은가격순</option>
-              <option value="area-desc">면적 넓은순</option><option value="area-asc">면적 좁은순</option>
-            </select></label>
-          </div>
         </div>
       </section>
 
@@ -200,7 +206,10 @@
           </div>
         </div>
 
-        <div class="map-switch"><button type="button" id="map-selected-road" hidden>로드뷰</button><button type="button" id="map-clear" hidden>전체 매물 보기</button><button type="button" id="map-return-all" hidden>전체 매물 지도로 돌아가기</button><button type="button" id="map-toggle">지도 보기</button><button type="button" id="map-satellite">위성지도</button><button type="button" id="map-cadastral">지적도</button><a class="market-home-link" href="#top" aria-label="현진부동산 홈으로 이동"><img src="hyunjin-logo.png" alt="현진부동산"><span>홈으로 이동</span></a></div><div class="market-layout"><div class="property-grid" id="property-grid" aria-live="polite"></div><aside id="market-map-panel"><p id="map-status" role="status">지도 준비 중</p><details id="map-debug-wrap" style="display:none"><summary>지도 진단</summary><pre id="map-debug" style="white-space:pre-wrap;font-size:11px"></pre></details><div id="market-map" style="height:480px"></div><div id="map-road-wrap" hidden><button type="button" id="map-road-close" aria-label="로드뷰 닫기">× 지도 돌아가기</button><div id="map-road"></div></div></aside></div>
+        <div class="map-switch"><button type="button" id="map-selected-road" hidden>로드뷰</button><button type="button" id="map-clear" hidden>전체 매물 보기</button><button type="button" id="map-return-all" hidden>전체 매물 지도로 돌아가기</button><button type="button" id="map-toggle">지도 보기</button><button type="button" id="map-satellite">위성지도</button><button type="button" id="map-cadastral">지적도</button><label class="market-sort-control" id="map-sort-control"><span>정렬 방식</span><select id="market-sort">
+              <option value="price-desc">높은가격순</option><option value="price-asc">낮은가격순</option>
+              <option value="area-desc">면적 넓은순</option><option value="area-asc">면적 좁은순</option>
+            </select></label><a class="market-home-link" href="#top" aria-label="현진부동산 홈으로 이동"><img src="hyunjin-logo.png" alt="현진부동산"><span>홈으로 이동</span></a></div><div class="market-layout"><div class="property-grid" id="property-grid" aria-live="polite"></div><aside id="market-map-panel"><p id="map-status" role="status">지도 준비 중</p><details id="map-debug-wrap" style="display:none"><summary>지도 진단</summary><pre id="map-debug" style="white-space:pre-wrap;font-size:11px"></pre></details><div id="market-map" style="height:480px"></div><div id="map-road-wrap" hidden><button type="button" id="map-road-close" aria-label="로드뷰 닫기">× 지도 돌아가기</button><div id="map-road"></div></div></aside></div>
         <p class="empty-state" id="empty-state" role="status">게시글을 불러오는 중입니다.</p>
       </section>
       </div>
