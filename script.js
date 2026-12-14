@@ -1,5 +1,13 @@
 const searchForm = document.querySelector("#property-search");
-const searchQuery = document.querySelector("#search-query");
+const marketRegion = document.querySelector("#market-region");
+const marketDong = document.querySelector("#market-dong");
+const marketSort = document.querySelector("#market-sort");
+const marketSearchHelp = document.querySelector("#market-search-help");
+const marketPriceBounds = ["market-min-price", "market-max-price"].map((id) => document.getElementById(id));
+const marketAreaBounds = ["market-min-area", "market-max-area"].map((id) => document.getElementById(id));
+const marketNumber = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
+const marketOrder = new Intl.Collator("ko");
+let marketCriteria = { region: "", dong: "", deal: "all", price: ["", ""], area: ["", ""] };
 const searchDeal = document.querySelector("#search-deal");
 const filterButtons = [...document.querySelectorAll(".category-button[data-filter]")];
 const featuredGrid = document.querySelector("#featured-grid");
@@ -112,17 +120,13 @@ function createPostCard(post) {
   const card = document.createElement("article");
   card.className = "property-card";
   card.dataset.kind = post.propertyType;
-  const priceText=String(post.price||'').split(/\/|월세|월\s/).filter(Boolean)[0]||'';
-  const priceClean=priceText.replace(/,/g,'');
-  const eok=priceClean.match(/([0-9.]+)\s*억/), man=priceClean.match(/([0-9.]+)\s*만/);
-  const tail=eok&&priceClean.slice(eok.index+eok[0].length).trim().match(/^([0-9.]+)/);
-  card.dataset.marketPrice=eok||man?String((eok?Number(eok[1])*10000:0)+(man?Number(man[1]):tail?Number(tail[1]):0)):'';
   const propertyRows = normalizePropertyTable(post.propertyTable);
+  card.dataset.marketPrice = listingPriceInManwon(post.price);
+  card.dataset.marketArea = listingAreaInSquareMeters(post.propertyType, propertyRows);
+  const geography = listingAddressParts(post.location);
+  card.dataset.marketRegion = geography.region;
+  card.dataset.marketDong = geography.dong;
   card.dataset.lotteSignature = String(isLotteSignaturePresale(post, propertyRows));
-  const areaRow=propertyRows.find(row=>String(row[0]).trim()==='면적');
-  const areaText=String(areaRow?.[1]||'');
-  const areaMatch=areaText.match(/전용\s*([0-9.]+)/)||areaText.match(/([0-9.]+)\s*(?:㎡|m²)/);
-  card.dataset.marketArea=areaMatch?areaMatch[1]:'';
   card.dataset.mapAddress = String(post.location||'').replace(/\s*외\s*\d+\s*필지.*$/,'').replace(/\s+\d+동\s*\d+호.*$/,'').replace(/\s+\d+호.*$/,'').replace(/\s+\d+동(?:\s+\d+층)?\s*$/,'').replace(/\s+\d+층\s*$/,'').trim().replace(/^(?:경기도\s+)?시흥시\s+/,'경기도 시흥시 ');
   // Use one map group for the two address forms of the same 2BL development site.
   if (post.propertyType === "presale"
@@ -141,10 +145,6 @@ function createPostCard(post) {
   }
   card.dataset.deal = post.dealType;
   const feature = window.realtyshPrivacy.listingFeature(post.listingFeature);
-  card.dataset.search = [post.title, post.location, feature, post.description, post.price, postTypes[post.propertyType], dealTypes[post.dealType], ...propertyRows.flat()]
-    .filter(Boolean)
-    .join(" ")
-    .toLocaleLowerCase("ko");
 
   const detailLink = document.createElement("a");
   detailLink.className = "property-list-link";
@@ -231,27 +231,104 @@ window.selectMarketMapGroup = (group) => {
   document.getElementById("map-clear").hidden = !group;
   updateListings();
 };
-function updateListings() {
-  const query = searchQuery.value.trim().toLocaleLowerCase("ko");
-  const deal = searchDeal.value;
-  const region = document.getElementById("market-region")?.value || "";
-  let visibleCount = 0;
+function listingPriceInManwon(value) {
+  // Compare sales prices, jeonse deposits, and monthly-rental deposits in 만원.
+  const amount = String(value ?? "").normalize("NFKC").replace(/,/g, "")
+    .replace(/^(?:매매|전세|월세)\s*/, "").trim().split(/(?:\/|\s+월(?:세)?\s*\d)/)[0].trim()
+    .replace(/^보증금\s*/, "");
+  const won = amount.match(/^([0-9]+(?:\.[0-9]+)?)\s*원$/);
+  if (won) return String(Number(won[1]) / 10000);
+  const match = amount.match(/^(?:([0-9]+(?:\.[0-9]+)?)\s*억\s*(?:원\s*)?)?(?:([0-9]+(?:\.[0-9]+)?)\s*(?:만\s*원?)?)?$/);
+  if (!match || (!match[1] && !match[2])) return "";
+  return String(Number(match[1] ?? 0) * 10000 + Number(match[2] ?? 0));
+}
 
+function listingAreaInSquareMeters(kind, rows) {
+  const value = (label) => String(rows.find(([key]) => key.trim() === label)?.[1] ?? "").replace(/,/g, "");
+  const areaText = kind === "land" ? value("토지면적") || value("면적") : value("면적") || value("건물면적");
+  const match = areaText.match(/전용\s*(?:면적\s*)?[:：]?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m²|m2)/i)
+    || areaText.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m²|m2)/i);
+  return match?.[1] ?? "";
+}
+
+function listingAddressParts(address) {
+  const parts = String(address ?? "").trim().match(/(?:^|\s)([가-힣]+(?:시|군|구))(?:\s+([가-힣0-9]+[동읍면]))?(?=\s|$)/);
+  return { region: parts?.[1] ?? "", dong: parts?.[2] ?? "" };
+}
+
+function updateMarketOptions(control, initialLabel, options) {
+  const current = control.value;
+  control.replaceChildren(new Option(initialLabel, ""), ...options.map(([value, label]) => new Option(label, value)));
+  if (options.some(([value]) => value === current)) control.value = current;
+}
+
+function refreshMarketDongOptions() {
+  const options = new Set([...propertyGrid.children]
+    .filter((card) => !marketRegion.value || card.dataset.marketRegion === marketRegion.value)
+    .map((card) => card.dataset.marketDong).filter(Boolean));
+  updateMarketOptions(marketDong, "전체 동", [...options].sort(marketOrder.compare).map((name) => [name, name]));
+}
+
+function refreshMarketRegions() {
+  const labels = [...new Set([...propertyGrid.children].map((card) => card.dataset.marketRegion).filter(Boolean))].sort(marketOrder.compare);
+  updateMarketOptions(marketRegion, labels.some((name) => name !== "시흥시") ? "전체 지역" : "시흥시 전체", labels.map((name) => [name, name]));
+  refreshMarketDongOptions();
+}
+
+function enrichMarketLocations() {
+  if (listingView.hidden || !window.lookupMarketSearchLocations) return;
+  const cards = [...propertyGrid.children].filter((card) => card.dataset.mapAddress && !card.dataset.marketLocationChecked);
+  if (!cards.length) return;
+  cards.forEach((card) => { card.dataset.marketLocationChecked = "true"; });
+  window.lookupMarketSearchLocations([...new Set(cards.map((card) => card.dataset.mapAddress))]).then((byAddress) => {
+    let changed = false;
+    cards.forEach((card) => {
+      const hit = byAddress.get(card.dataset.mapAddress);
+      if (!card.isConnected || !hit?.region || !hit?.dong) return;
+      if (card.dataset.marketRegion !== hit.region || card.dataset.marketDong !== hit.dong) {
+        card.dataset.marketRegion = hit.region;
+        card.dataset.marketDong = hit.dong;
+        changed = true;
+      }
+    });
+    if (changed) {
+      refreshMarketRegions();
+      if (marketCriteria.region || marketCriteria.dong) updateListings();
+    }
+  });
+}
+
+function sortMarketCards() {
+  const [criterion, direction] = marketSort.value.split("-");
+  const field = criterion === "area" ? "marketArea" : "marketPrice";
+  const cards = [...propertyGrid.children];
+  const compare = (value) => value === "" || !Number.isFinite(Number(value))
+    ? (direction === "asc" ? Infinity : -Infinity) : Number(value);
+  const sorted = [...cards].sort((a, b) => {
+    const x = compare(a.dataset[field]), y = compare(b.dataset[field]);
+    return (direction === "asc" ? x - y : y - x) || a.dataset.mapListingId.localeCompare(b.dataset.mapListingId);
+  });
+  if (sorted.some((card, i) => card !== cards[i])) propertyGrid.append(...sorted);
+}
+
+function updateListings() {
+  const { region, dong, deal, price, area } = marketCriteria;
+  const within = (value, [lo, hi]) => (!lo && !hi)
+    || (value !== "" && (!lo || Number(value) >= Number(lo)) && (!hi || Number(value) <= Number(hi)));
+  let visibleCount = 0;
   [...propertyGrid.children].forEach((card) => {
-    const matchesQuery = card.dataset.search.includes(query);
     const matchesDeal = deal === "all" || card.dataset.deal === deal;
     const matchesKind = selectedKind === "lotteSignature"
       ? card.dataset.lotteSignature === "true"
       : selectedKind === "all" || card.dataset.kind === selectedKind;
-    const within=(value,minId,maxId)=>{const lo=document.getElementById(minId)?.value||'',hi=document.getElementById(maxId)?.value||'';return (!lo&&!hi)||(value!==''&&(!lo||Number(value)>=Number(lo))&&(!hi||Number(value)<=Number(hi)));};
-    const address = card.dataset.mapAddress || "";
-    const matchesRegion = !region || (region === "other" ? !/(?:신천동|대야동|은행동)/.test(address) : address.includes(region));
-    const matchesMarket = matchesRegion && matchesQuery && matchesDeal && matchesKind && within(card.dataset.marketPrice,'market-min-price','market-max-price') && within(card.dataset.marketArea,'market-min-area','market-max-area');
+    const matchesMarket = (!region || card.dataset.marketRegion === region)
+      && (!dong || card.dataset.marketDong === dong) && matchesDeal && matchesKind
+      && within(card.dataset.marketPrice, price) && within(card.dataset.marketArea, area);
     card.dataset.mapEligible = String(matchesMarket);
     card.hidden = !(matchesMarket && (!selectedMapListings || selectedMapListings.has(card.dataset.mapListingId)));
     if (!card.hidden) visibleCount += 1;
   });
-
+  sortMarketCards();
   window.refreshMarketMap?.();
   resultCount.textContent = String(visibleCount);
   const resultTotal = document.getElementById("result-total");
@@ -284,6 +361,7 @@ function showListings(kind = selectedKind) {
     button.classList.toggle("is-active", isActive);
     button.setAttribute("aria-pressed", String(isActive));
   });
+  enrichMarketLocations();
   homesTitle.textContent = selectedKind === "lotteSignature"
     ? "시흥 롯데캐슬 시그니처 1·2블럭 분양권 매물"
     : `${postTypes[selectedKind]} 매물`;
@@ -432,6 +510,8 @@ function renderFeaturedPosts() {
 }
 function renderPosts() {
   propertyGrid.replaceChildren(...posts.map(createPostCard));
+  refreshMarketRegions();
+  enrichMarketLocations();
   renderFeaturedPosts();
   updateListings();
   handleRequestedEdit();
@@ -940,14 +1020,39 @@ async function recordSearchKeyword(keyword) {
   return false;
 }
 
-searchForm.addEventListener("submit", async (event) => {
+const priceChoices = [0, 500, 1000, 2000, 3000, 5000, 7500, 10000, 15000, 20000, 25000, 30000, 40000, 50000, 60000, 70000, 80000, 90000, 100000, 120000, 150000, 200000, 300000, 500000, 1000000];
+const areaChoices = [0, 20, 30, 40, 50, 60, 66, 75, 85, 99, 110, 132, 165, 200, 250, 330, 500, 660, 990, 1320, 1650, 3300, 10000];
+const priceLabel = (price) => price < 10000 ? `${marketNumber.format(price)}만원`
+  : `${Math.floor(price / 10000)}억${price % 10000 ? ` ${marketNumber.format(price % 10000)}만원` : "원"}`;
+for (const control of marketPriceBounds) updateMarketOptions(control, "제한 없음", priceChoices.map((value) => [String(value), priceLabel(value)]));
+for (const control of marketAreaBounds) updateMarketOptions(control, "제한 없음", areaChoices.map((value) => [String(value), `${marketNumber.format(value)}㎡ / ${marketNumber.format(value / 3.305785)}평`]));
+marketRegion.addEventListener("change", () => {
+  marketDong.value = "";
+  refreshMarketDongOptions();
+});
+marketSort.addEventListener("change", sortMarketCards);
+window.addEventListener("market-search-locations-ready", enrichMarketLocations);
+
+searchForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  selectedMapGroup = null; selectedMapListings = null;
+  const price = marketPriceBounds.map((control) => control.value);
+  const area = marketAreaBounds.map((control) => control.value);
+  const reversed = ([min, max]) => min && max && Number(min) > Number(max);
+  const invalid = reversed(price) ? marketPriceBounds : reversed(area) ? marketAreaBounds : null;
+  marketSearchHelp.hidden = !invalid;
+  if (invalid) {
+    marketSearchHelp.textContent = `최대 ${invalid === marketPriceBounds ? "가격" : "면적"}은 최소값 이상으로 선택해 주세요.`;
+    invalid[1].focus();
+    return;
+  }
+  marketCriteria = { region: marketRegion.value, dong: marketDong.value, deal: searchDeal.value, price, area };
+  selectedMapGroup = null;
+  selectedMapListings = null;
   document.getElementById("map-clear").hidden = true;
   window.marketInfo?.close();
   updateListings();
-  await recordSearchKeyword(searchQuery?.value);
-  document.querySelector("#homes").scrollIntoView({ behavior: "smooth", block: "start" });
+  const searchLabel = [marketCriteria.region, marketCriteria.dong, dealTypes[marketCriteria.deal]].filter(Boolean).join(" ");
+  if (searchLabel) void recordSearchKeyword(searchLabel);
 });
 
 filterButtons.forEach((button) => {
@@ -976,7 +1081,10 @@ document.querySelectorAll('a[href="#top"], a[href="#contact"]').forEach((link) =
 
 function resetMarketSearch() {
   searchForm.reset();
-  document.getElementById("market-region").value = "";
+  marketCriteria = { region: "", dong: "", deal: "all", price: ["", ""], area: ["", ""] };
+  marketSort.value = "price-desc";
+  marketSearchHelp.hidden = true;
+  refreshMarketDongOptions();
 }
 function openLotteSignature() {
   resetMarketSearch();
