@@ -84,15 +84,15 @@
   box-sizing:border-box; height:44px; min-height:44px; margin:0; flex:0 0 auto; white-space:nowrap;
 }
 #listing-view .map-switch .market-sort-control {
-  display:grid; align-content:center; padding:3px 8px; border:1px solid #aaa; border-radius:5px; background:#fff; color:#222;
+  display:flex; align-items:center; gap:9px; width:212px; max-width:100%; padding:3px 10px; border:1px solid #aaa; border-radius:5px; background:#fff; color:#222;
 }
-#listing-view .map-switch .market-sort-control span { font-size:10px; font-weight:700; line-height:1.1; }
-#listing-view .map-switch .market-sort-control select { border:0; background:#fff; color:inherit; font:inherit; font-size:14px; font-weight:700; cursor:pointer; line-height:1.15; }
+#listing-view .map-switch .market-sort-control span { flex:none; font-size:14px; font-weight:700; line-height:1.1; }
+#listing-view .map-switch .market-sort-control select { flex:1 1 auto; min-width:0; border:0; background:#fff; color:inherit; font:inherit; font-size:14px; font-weight:700; cursor:pointer; line-height:1.15; }
 #listing-view .map-switch .market-sort-control:focus-within { outline:2px solid #087a46; outline-offset:2px; }
 #listing-view .map-switch .consult-map-top { display:inline-flex; align-items:center; justify-content:center; padding:5px 12px; border:0; border-radius:8px; background:#ffdf00; color:#171717; font-size:14px; }
 @media(max-width:760px) {
-  #listing-view .map-switch .market-sort-control { padding-inline:6px; }
-  #listing-view .map-switch .market-sort-control select { font-size:12px; }
+  #listing-view .map-switch .market-sort-control { width:clamp(142px,38vw,184px); gap:5px; padding-inline:6px; }
+  #listing-view .map-switch .market-sort-control :is(span,select) { font-size:12px; }
   #listing-view .map-switch .consult-map-top { padding-inline:7px; font-size:12px; }
 }
 #market-search-panel .market-search-help { margin:8px 0 0; font-size:12px; }
