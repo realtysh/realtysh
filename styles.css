@@ -1315,3 +1315,38 @@ button { color: inherit; }
 @media(max-width:600px){.hyunjin-card-actions button{font-size:11px}}
 
 .property-list-feature { color: #174b36; font-weight: 700; margin: .2rem 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+
+/* Home entrance and category tiles. Listing tabs keep their existing styles. */
+#home-view .lotte-listings-banner {
+  display: block;
+  border: 2px solid #edc777;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+#home-view .lotte-listings-banner:hover {
+  border-color: #ffe7a2;
+  box-shadow: 0 0 0 2px rgba(255, 221, 139, .37), 0 10px 26px rgba(0, 0, 0, .25);
+}
+#home-view .lotte-listings-banner:focus-visible,
+#home-view .category-button:focus-visible { outline: 3px solid #ffe6a0; outline-offset: 4px; }
+#home-view .lotte-listings-banner > p:not(.hyunjin-consult-kicker) { margin: 0 0 12px; }
+.lotte-banner-link { display: flex; align-items: center; gap: 9px; color: #ffe19b; font-size: 17px; font-weight: 700; }
+.lotte-banner-link span { font-size: 23px; line-height: 1; }
+#home-view .category-buttons {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  width: 100%;
+  max-width: 950px;
+  margin-inline: auto;
+  gap: 14px !important;
+}
+#home-view .category-button { min-height: 112px !important; }
+#home-view .category-icon { font-size: 38px; }
+#home-view .category-label { font-size: 19px !important; }
+@media (max-width: 760px) {
+  #home-view .category-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  #home-view .category-button { min-height: 96px !important; }
+  #home-view .category-icon { font-size: 33px; }
+  #home-view .category-label, .lotte-banner-link { font-size: 16px !important; }
+}

@@ -299,11 +299,6 @@
       const open = get("property-search").classList.toggle("filters-open");
       filter.setAttribute("aria-expanded", String(open));
     };
-    if (!location.hash && typeof showListings === "function") {
-      showListings("all");
-      history.replaceState(null, "", "#homes");
-      window.scrollTo(0, 0);
-    }
     get("map-road-close").onclick = () => {
       get("map-road-wrap").hidden = true;
       get("map-road").replaceChildren();
