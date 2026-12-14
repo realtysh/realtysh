@@ -16,14 +16,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=home-20261214-1">
+    <link rel="stylesheet" href="styles.css?v=home-20261214-2">
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
     <script src="firebase-config.js?v=20261026-searchstats2" defer></script>
     <script src="visit-analytics.js?v=3" defer></script>
     <script src="listing-privacy.js?v=2" defer></script>
-    <script src="script.js?v=visit-stats-3&amp;home=1" defer></script>
+    <script src="script.js?v=visit-stats-3&amp;home=2" defer></script>
     <script src="naver-import.js?v=listing-fields-1" defer></script>
     <script src="notice.js?v=11" defer></script>
     <link rel="alternate" type="application/rss+xml" title="현진부동산 최신 매물 RSS" href="https://realtysh.com/rss.xml">
@@ -126,6 +126,11 @@
             <p>마이너스 프리미엄 매물 비교부터 분양권 매도 상담까지 현진부동산이 도와드립니다.</p>
             <span class="lotte-banner-link" id="lotte-banner-link">1·2블럭 분양권 매물 보기 <span aria-hidden="true">→</span></span>
           </a>
+          <a class="all-listings-banner" href="#homes" aria-labelledby="all-listings-label">
+            <span class="all-listings-icon" aria-hidden="true">📍</span>
+            <strong id="all-listings-label">시흥시 전체 매물 보기 <span aria-hidden="true">›</span></strong>
+            <span class="all-listings-note">아파트·분양권·상가·토지·공장 등 모든 매물을 지도에서 확인</span>
+          </a>
           <div class="category-buttons" role="group" aria-label="매물 종류 선택">
             <button class="category-button" type="button" data-filter="apartment" aria-pressed="false"><span class="category-icon">🏢</span><span class="category-label">아파트 · 주택</span><span class="category-arrow">›</span></button>
             <button class="category-button" type="button" data-filter="presale" aria-pressed="false"><span class="category-icon">📄</span><span class="category-label">분양권</span><span class="category-arrow">›</span></button>
@@ -186,7 +191,7 @@
           </div>
         </div>
 
-        <div class="map-switch"><button type="button" id="map-selected-road" hidden>로드뷰</button><button type="button" id="map-clear" hidden>전체 매물 보기</button><button type="button" id="map-toggle">지도 보기</button><button type="button" id="map-satellite">위성지도</button><button type="button" id="map-cadastral">지적도</button><a class="market-home-link" href="#top" aria-label="현진부동산 홈으로 이동"><img src="hyunjin-logo.png" alt="현진부동산"><span>홈으로 이동</span></a></div><div class="market-layout"><div class="property-grid" id="property-grid" aria-live="polite"></div><aside id="market-map-panel"><p id="map-status" role="status">지도 준비 중</p><details id="map-debug-wrap" style="display:none"><summary>지도 진단</summary><pre id="map-debug" style="white-space:pre-wrap;font-size:11px"></pre></details><div id="market-map" style="height:480px"></div><div id="map-road-wrap" hidden><button type="button" id="map-road-close" aria-label="로드뷰 닫기">× 지도 돌아가기</button><div id="map-road"></div></div></aside></div>
+        <div class="map-switch"><button type="button" id="map-selected-road" hidden>로드뷰</button><button type="button" id="map-clear" hidden>전체 매물 보기</button><button type="button" id="map-return-all" hidden>전체 매물 지도로 돌아가기</button><button type="button" id="map-toggle">지도 보기</button><button type="button" id="map-satellite">위성지도</button><button type="button" id="map-cadastral">지적도</button><a class="market-home-link" href="#top" aria-label="현진부동산 홈으로 이동"><img src="hyunjin-logo.png" alt="현진부동산"><span>홈으로 이동</span></a></div><div class="market-layout"><div class="property-grid" id="property-grid" aria-live="polite"></div><aside id="market-map-panel"><p id="map-status" role="status">지도 준비 중</p><details id="map-debug-wrap" style="display:none"><summary>지도 진단</summary><pre id="map-debug" style="white-space:pre-wrap;font-size:11px"></pre></details><div id="market-map" style="height:480px"></div><div id="map-road-wrap" hidden><button type="button" id="map-road-close" aria-label="로드뷰 닫기">× 지도 돌아가기</button><div id="map-road"></div></div></aside></div>
         <p class="empty-state" id="empty-state" role="status">게시글을 불러오는 중입니다.</p>
       </section>
       </div>
@@ -455,7 +460,7 @@
  <label>최신 네이버 상세 JSON (컴퓨터에서만 읽기) <input id="naver-local-file" type="file" accept=".json,application/json"></label><button type="button" id="naver-save-all">전체 매물 비공개 등록</button><p id="naver-import-summary"></p><input id="naver-import-search" placeholder="단지명·주소·매물번호 검색" style="width:100%;padding:10px;margin-bottom:12px"/>
  <div id="naver-import-list" style="max-height:55vh;overflow:auto"></div>
  </dialog><div class="market-contact"><a href="tel:01036641861">전화 상담</a><button type="button" id="market-inquiry">매물 접수</button></div><script>window.addEventListener('DOMContentLoaded',()=>{document.getElementById('market-region').addEventListener('change',()=>{window.marketInfo?.close();window.selectMarketMapGroup(null);});});</script><script>
-</script><script src="market-map.js?v=3&amp;home=1" defer></script>
+</script><script src="market-map.js?v=3&amp;home=2" defer></script>
 <script>
 (function () {
   "use strict";

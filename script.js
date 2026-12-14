@@ -222,6 +222,7 @@ function createPostCard(post) {
 }
 
 let selectedMapGroup = null;
+window.getMarketMapMode = () => selectedKind === "lotteSignature" ? "lotte" : "standard";
 let selectedMapListings = null;
 window.getMarketMapGroup = () => selectedMapGroup;
 window.selectMarketMapGroup = (group) => {
@@ -264,7 +265,17 @@ function updateListings() {
 
 function showListings(kind = selectedKind) {
   selectedMapGroup = null; selectedMapListings = null;document.getElementById("map-clear").hidden=true;
+  const wasLotte = selectedKind === "lotteSignature";
   selectedKind = kind;
+  const isLotte = kind === "lotteSignature";
+  document.getElementById("map-return-all").hidden = !isLotte;
+  document.getElementById("map-clear").textContent = isLotte ? "1·2블럭 동 선택 해제" : "전체 매물 보기";
+  if (wasLotte !== isLotte) {
+    document.getElementById("map-road-wrap").hidden = true;
+    document.getElementById("map-road").replaceChildren();
+    window.marketInfo?.close();
+  }
+  if (wasLotte && kind === "all") resetMarketSearch();
   homeView.hidden = true;
   listingView.hidden = false;
   officeCardSection.hidden = true;
@@ -963,9 +974,12 @@ document.querySelectorAll('a[href="#top"], a[href="#contact"]').forEach((link) =
   });
 });
 
-function openLotteSignature() {
+function resetMarketSearch() {
   searchForm.reset();
   document.getElementById("market-region").value = "";
+}
+function openLotteSignature() {
+  resetMarketSearch();
   window.marketInfo?.close();
   showListings("lotteSignature");
 }
@@ -988,6 +1002,12 @@ function restoreMarketRoute() {
   }
 }
 
+document.getElementById("map-return-all").addEventListener("click", () => {
+  showListings("all");
+  if (location.hash !== "#homes") history.pushState(null, "", "#homes");
+  homesTitle.setAttribute("tabindex", "-1");
+  homesTitle.focus({ preventScroll: true });
+});
 window.addEventListener("popstate", restoreMarketRoute);
 if (location.hash === lotteSignatureHash || location.hash === "#homes") restoreMarketRoute();
 
