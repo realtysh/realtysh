@@ -1404,3 +1404,9 @@ button { color: inherit; }
 #contact .office-card-tagline {
   color: #e5cb90;
 }
+
+/* Admin-only visitor details; public page controls are unchanged. */
+#stats-visits .stats-visit-entry{display:grid;gap:5px;padding:11px 4px;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+#stats-visits .stats-visit-entry strong{color:var(--green-dark);font-variant-numeric:tabular-nums}
+#stats-visits .stats-visit-entry small{color:var(--muted)}
+#stats-visits .stats-visit-entry ul{margin:0;padding-inline-start:20px}

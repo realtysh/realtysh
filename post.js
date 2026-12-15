@@ -411,7 +411,7 @@ let viewRecorded = false;
 function recordLoadedPostView() {
   if (!viewAuthReady || !listingLoaded || viewRecorded || isAdmin || window.realtyshAnalytics?.suspected()) return;
   viewRecorded = true;
-  window.realtyshAnalytics?.detail();
+  window.realtyshAnalytics?.detail(postId);
   const batch = database.batch();
   const increment = firebase.firestore.FieldValue.increment(1);
   batch.update(database.collection("posts").doc(postId),{views:increment});

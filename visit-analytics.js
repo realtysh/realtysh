@@ -21,6 +21,9 @@
       || (/^naver$/i.test(query.get("utm_source") || "") && /^(cpc|ppc|paidsearch)$/i.test(medium))
       || /(?:^|\|)tr=sa(?:\||$)/.test(query.get("NaPm") || "");
     let term = query.get("n_query") || "";
+    if (!term && naverSearch) {
+      try { term = new URL(referrer).searchParams.get("query") || ""; } catch {}
+    }
     if (/%[A-Fa-f0-9]{2}/.test(term)) {
       try { term = decodeURIComponent(term); } catch { term = ""; }
     }
@@ -66,11 +69,82 @@
     return days;
   }
 
+  const kakaoChat = {top:"kakao_top",bottom:"kakao_bottom",listing:"kakao_listing"};
+  const sources = {
+    "naver-paid":"네이버 유료 광고 (광고 태그)", "naver-organic":"네이버 일반검색 추정",
+    "naver-referral":"네이버 기타", "naver-unknown":"네이버 유형 미확인",
+    direct:"직접 접속 / 유입 정보 없음", other:"기타 유입"
+  };
+  const validPostId = id => typeof id === "string" && /^[a-zA-Z0-9_-]{1,120}$/.test(id);
+  function timestamp(value) {
+    const t = value?.toMillis?.() ?? (value instanceof Date ? +value : NaN);
+    return Number.isFinite(t) ? t : null;
+  }
+  const koreaClock = new Intl.DateTimeFormat("sv-SE", {
+    timeZone:"Asia/Seoul", year:"numeric",month:"2-digit",day:"2-digit",
+    hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
+  });
+  function displayTime(ms) { return ms === null ? "시간 기록 없음" : koreaClock.format(ms); }
+  function visitDetails(events, legacy) {
+    const sessions = new Map(), rows = [];
+    for (const e of events) {
+      if (!e?.session) continue;
+      const group = sessions.get(e.session) || [];
+      group.push(e);
+      sessions.set(e.session, group);
+    }
+    for (const group of sessions.values()) {
+      if (group.some(e => e.kind === "bot")) continue;
+      const entry = group.find(e => e.kind === "visit");
+      const byTime = group.map((e,i)=>({e,i})).filter(x=>Number.isInteger(x.e.ms) && x.e.ms >= 0);
+      byTime.sort((a,b)=>a.e.ms-b.e.ms || (a.e.kind === "detail" ? 0 : 1) - (b.e.kind === "detail" ? 0 : 1)
+        || (timestamp(a.e.createdAt) ?? 0)-(timestamp(b.e.createdAt) ?? 0) || a.i-b.i);
+      let current = null, anonymousDetails = 0, dwell = null;
+      const viewed = new Map();
+      function finish() {
+        if (!current) return;
+        const row = viewed.get(current.id);
+        if (current.end !== null) row.ms = (row.ms ?? 0) + Math.max(0,current.end-current.start);
+      }
+      for (const {e} of byTime) {
+        if (e.kind === "detail") {
+          finish();
+          current = null;
+          if (!validPostId(e.postId)) { anonymousDetails++; continue; }
+          const record = viewed.get(e.postId) || {id:e.postId,views:0,ms:null};
+          record.views++;
+          viewed.set(e.postId,record);
+          current = {id:e.postId,start:e.ms,end:null};
+        }
+        if (e.kind === "checkpoint" || e.kind === "end") {
+          dwell = Math.max(dwell ?? 0,e.ms);
+          if (current?.id === e.postId) current.end = Math.max(current.end ?? current.start,e.ms);
+        }
+      }
+      finish();
+      rows.push({
+        legacy:false, at:timestamp(entry?.createdAt), type:entry?.repeat === true ? "재방문" : entry?.repeat === false ? "신규 방문" : "분류 기록 없음",
+        source:sources[entry?.source] || "유입 기록 없음", keyword:safeKeyword(entry?.keyword),
+        confirmed:group.some(e => e.kind === "interaction"), viewed:[...viewed.values()], anonymousDetails, dwell,
+        kakao:group.filter(e => Object.values(kakaoChat).includes(e.kind)).length
+      });
+    }
+    for (const e of legacy) rows.push({legacy:true,at:timestamp(e.createdAt),type:"분류 기록 없음",
+      source:({"직접접속":"직접 접속 / 유입 정보 없음","네이버":"네이버 (유형 기록 없음)","구글":"구글","내부이동":"내부 이동","기타":"기타 유입"})[e.source] || "유입 기록 없음",
+      device:["PC","모바일","태블릿"].includes(e.device) ? e.device : "",
+      path:/^\/(?:index\.html|post\.html|news\.html|posts\/[a-zA-Z0-9_-]{1,120}\.html)?$/.test(String(e.landingPath || "").split(/[?#]/)[0])
+        ? String(e.landingPath).split(/[?#]/)[0] : "",
+      referrer:/^(?:[a-z0-9-]+\.)*(?:naver\.com|google\.com|google\.co\.kr|realtysh\.com|daum\.net|kakao\.com)$/i.test(e.referrerHost || "")
+        ? e.referrerHost : "",
+      viewed:[],anonymousDetails:0,dwell:null,kakao:null});
+    return rows.sort((a,b)=>(b.at ?? -1)-(a.at ?? -1));
+  }
+
   function summarize(events) {
     const visits = new Map();
     for (const e of events) {
       if (!e?.session) continue;
-      const visit = visits.get(e.session) || {ms:0, contact:{pin:0, detail:0, phone:0, chat:0, messenger:0, chat_top:0, chat_bottom:0, chat_listing:0, chat_created:0}};
+      const visit = visits.get(e.session) || {ms:0, contact:{pin:0, detail:0, phone:0, chat:0, messenger:0, chat_top:0, chat_bottom:0, chat_listing:0, chat_created:0,kakao_top:0,kakao_bottom:0,kakao_listing:0}};
       visit.ms = Math.max(visit.ms,e.ms || 0);
       visit.bot ||= e.kind === "bot";
       visit.confirmed ||= e.kind === "interaction";
@@ -80,7 +154,7 @@
       visits.set(e.session,visit);
     }
     const result = {confirmed:0, unique:0, repeat:0, suspected:0, unconfirmed:0, short:0, measured:0, elapsed:0,
-      pin:0, detail:0, phone:0, chat:0, messenger:0, chat_top:0, chat_bottom:0, chat_listing:0, chat_created:0, consultationVisits:0, sources:{}, keywords:{}};
+      pin:0, detail:0, phone:0, chat:0, messenger:0, chat_top:0, chat_bottom:0, chat_listing:0, chat_created:0, kakao_top:0, kakao_bottom:0, kakao_listing:0, consultationVisits:0, sources:{}, keywords:{}};
     const classified = new Map();
     result.engagedMeasured = 0; result.engagedElapsed = 0;
     for (const [session,visit] of visits) {
@@ -147,21 +221,37 @@
     function remember() {
       try { sessionStorage.setItem(sessionKey,JSON.stringify({id,day,ms:elapsed(),last:Date.now(),confirmed})); } catch {}
     }
+    let listing = null;
     function send(kind, extra = {}) {
       if (!enabled()) return;
       const projectId = window.REALTYSH_FIREBASE_CONFIG?.projectId;
+      const plain = {...extra};
+      if (kind === "end" && listing) plain.postId = listing;
+      const fallbackKind = Object.keys(kakaoChat).find(place => kakaoChat[place] === kind);
+      const canFallback = plain.postId || fallbackKind;
+      const ms = elapsed();
       if (kind === "end" && projectId && /^[a-z0-9-]+$/.test(projectId)) {
         const root = `projects/${projectId}/databases/(default)/documents`;
-        const write = {update:{name:`${root}/visitMetrics/${crypto.randomUUID()}`,fields:{
-          dateKey:{stringValue:day},session:{stringValue:id},kind:{stringValue:kind},
-          ms:{integerValue:String(elapsed())}
-        }},currentDocument:{exists:false},updateTransforms:[{fieldPath:"createdAt",setToServerValue:"REQUEST_TIME"}]};
-        fetch(`https://firestore.googleapis.com/v1/${root}:commit`,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify({writes:[write]}),keepalive:true}).catch(() => {});
+        const name = `${root}/visitMetrics/${crypto.randomUUID()}`;
+        const commit = postId => {
+          const write = {update:{name,fields:{
+            dateKey:{stringValue:day},session:{stringValue:id},kind:{stringValue:kind},
+            ms:{integerValue:String(ms)},...(postId ? {postId:{stringValue:postId}} : {})
+          }},currentDocument:{exists:false},updateTransforms:[{fieldPath:"createdAt",setToServerValue:"REQUEST_TIME"}]};
+          return fetch(`https://firestore.googleapis.com/v1/${root}:commit`,{method:"POST",
+            headers:{"Content-Type":"application/json"},body:JSON.stringify({writes:[write]}),keepalive:true});
+        };
+        commit(plain.postId).then(r => r.status === 403 && plain.postId && commit(null)).catch(() => {});
         return;
       }
-      const payload = {dateKey:day,session:id,kind,ms:elapsed(),...extra,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
-      db.collection("visitMetrics").add(payload).catch(() => {});
+      const ref = db.collection("visitMetrics");
+      const payload = {dateKey:day,session:id,kind,ms,...plain,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+      ref.add(payload).catch(error => {
+        if (!canFallback || error?.code !== "permission-denied" || !enabled()) return;
+        const {postId,...legacy} = payload;
+        if (fallbackKind) legacy.kind = "chat_" + fallbackKind;
+        return ref.add(legacy).catch(() => {});
+      });
     }
     let repeat = false;
     if (!prior) {
@@ -171,7 +261,10 @@
       } catch {}
     }
     if (browser) repeat = browser.repeat;
-    active = {send};
+    active = {send, detail(postId) {
+      listing = validPostId(postId) ? postId : null;
+      send("detail",listing ? {postId:listing} : {});
+    }};
     if (!prior) send("visit",{...attribution(location.href,document.referrer),repeat});
     remember();
 
@@ -187,8 +280,12 @@
       if (!event.isTrusted) return;
       interact(event);
       if (event.target.closest?.('a[href^="tel:"]')) send("phone");
-      const placement = event.target.closest?.("[data-consult-chat]")?.dataset.consultChat;
-      if (["top", "bottom", "listing"].includes(placement)) send("chat_" + placement);
+      const contact = event.target.closest?.("[data-consult-chat]");
+      const placement = contact?.dataset.consultChat;
+      if (Object.hasOwn(kakaoChat,placement)) {
+        const isKakao = contact.href === "https://pf.kakao.com/_xbxdyan/chat";
+        send(isKakao ? kakaoChat[placement] : "chat_" + placement);
+      }
       if (event.target.closest?.("[data-map-group-kind]")) send("pin");
       if (!placement && event.target.closest?.(".hyunjin-card-call")) send("chat");
     },true);
@@ -207,11 +304,11 @@
       if (!document.hidden) send("end");
     });
     window.setInterval(() => {
-      if (!document.hidden) { remember(); send("checkpoint"); }
+      if (!document.hidden) { remember(); send("checkpoint",listing ? {postId:listing} : {}); }
     },30000);
 
   }
-  const api = {chatCreated:() => active?.send("chat_created"),messenger:() => active?.send("messenger"),safeKeyword,attribution,summarize,periodDays,browserDay,start,suspected,detail:() => active?.send("detail")};
+  const api = {chatCreated:() => active?.send("chat_created"),messenger:() => active?.send("messenger"),safeKeyword,attribution,summarize,visitDetails,displayTime,timestamp,periodDays,browserDay,start,suspected,detail:postId => active?.detail(postId)};
   if (typeof module === "object") module.exports = api;
   else window.realtyshAnalytics = api;
 })();
