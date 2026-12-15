@@ -12,6 +12,7 @@ on:
     paths:
       - 'index.html'
       - 'script.js'
+      - 'visit-analytics.js'
       - 'market-map.js'
       - '.github/scripts/check-hosting-source.js'
       - 'firebase-config.js'
@@ -103,6 +104,42 @@ jobs:
             exit 1
           fi
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+
+      # One-time forward-only rules migration. Scheduled Hosting deployments never write rules.
+      - name: Deploy visitor detail rules if production matches the backed-up rules
+        id: visit_rules
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+          CLOUDSDK_CONFIG: ${{ runner.temp }}/visit-rules-gcloud
+          PREVIOUS_SHA: ${{ github.event.before }}
+        shell: bash
+        run: |
+          expected_new="b705bcfe8361a8d3f531d6c1e38d12cae3b479f025143438b50ebe180ae16230"
+          expected_old="83847875e555bd8ac316f8f2549f88fad5b82e97d5dac4644a6796072de7038f"
+          if [[ "$(sha256sum firestore.rules | cut -d' ' -f1)" != "$expected_new" ]]; then
+            echo "Not the visitor-detail rules revision; leaving active rules untouched."
+            exit 0
+          fi
+          if [[ ! "$PREVIOUS_SHA" =~ ^[0-9a-f]{40}$ ]]; then exit 1; fi
+          git fetch --no-tags origin "$PREVIOUS_SHA"
+          if git diff --quiet "$PREVIOUS_SHA" "$GITHUB_SHA" -- firestore.rules; then exit 0; fi
+          gcloud --quiet auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" >/dev/null
+          token="$(gcloud auth print-access-token)"
+          echo "::add-mask::$token"
+          api="https://firebaserules.googleapis.com/v1"
+          release="$(curl -fsS -H "Authorization: Bearer $token" "$api/projects/realtysh-51b01/releases/cloud.firestore" | jq -er .rulesetName)"
+          [[ "$release" =~ ^projects/realtysh-51b01/rulesets/[A-Za-z0-9_-]+$ ]]
+          current="$(curl -fsS -H "Authorization: Bearer $token" "$api/$release" | python3 -c 'import sys,json,hashlib; files=json.load(sys.stdin)["source"]["files"]; assert len(files)==1; print(hashlib.sha256(files[0]["content"].replace("\r\n","\n").encode()).hexdigest())')"
+          if [[ "$current" == "$expected_new" ]]; then
+            echo "Visitor detail rules are already live."
+          elif [[ "$current" == "$expected_old" ]]; then
+            npx --yes firebase-tools@latest deploy --only firestore:rules --project realtysh-51b01 --non-interactive
+          else
+            echo "Active rules differ from the backed-up version. Left untouched; Hosting will continue."
+            exit 1
+          fi
 
       - name: Deploy Firebase Hosting
         env:

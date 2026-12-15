@@ -497,6 +497,7 @@ function renderFeaturedPosts() {
     call.target = "_blank";
     call.rel = "noopener noreferrer";
     call.className = "hyunjin-card-call consult-chat";
+    call.dataset.consultChat = "listing";
     call.textContent = "카카오톡 상담";
     const detail = document.createElement("a");
     detail.className = "hyunjin-card-detail";
@@ -628,6 +629,7 @@ async function loadStatsForDate(dateKey) {
   const request = ++statsRequest;
   const analytics = window.realtyshAnalytics;
   const mode = statsPeriod?.value || "day";
+  if (!analytics?.visitDetails) { statsStatus.textContent = "통계 파일을 불러오지 못했습니다. 새로고침해 주세요."; return; }
   const days = analytics.periodDays(dateKey, mode, getKoreaDateKey());
   statsSummary.replaceChildren(); statsList.replaceChildren(); statsDays?.replaceChildren();
   if (statsVisits) statsVisits.replaceChildren(); if (statsSearches) statsSearches.replaceChildren();
@@ -640,16 +642,16 @@ async function loadStatsForDate(dateKey) {
       : ref.where("dateKey", ">=", first).where("dateKey", "<=", last);
     const start = getKoreaDateRange(first).start, end = getKoreaDateRange(last).end;
     const [statsDocs, commentsSnap, visitsSnap, searchesSnap, metricsSnap] = await Promise.all([
-      Promise.all(days.map(day => database.collection("dailyStats").doc(day).get())),
+      Promise.all(days.map(day => database.collection("dailyStats").doc(day).get().catch(() => null))),
       database.collectionGroup("comments").where("createdAt", ">=", start).where("createdAt", "<", end).get().catch(() => null),
-      metricRange(database.collection("visitorEvents")).get(),
+      metricRange(database.collection("visitorEvents")).get().catch(() => null),
       metricRange(database.collection("searchEvents")).get().catch(() => null),
-      metricRange(database.collection("visitMetrics")).get()
+      metricRange(database.collection("visitMetrics")).get().catch(() => null)
     ]);
     if (request !== statsRequest || !isAdmin) return;
-    const viewCounts = new Map(), events = metricsSnap.docs.map(doc => doc.data()), daysWithRecords = new Map();
+    const viewCounts = new Map(), events = (metricsSnap?.docs || []).map(doc => doc.data()), daysWithRecords = new Map();
     const legacyByDay = new Map();
-    for (const doc of visitsSnap.docs) {
+    for (const doc of visitsSnap?.docs || []) {
       const day = doc.data().dateKey;
       legacyByDay.set(day, (legacyByDay.get(day) || 0)+1);
     }
@@ -658,7 +660,7 @@ async function loadStatsForDate(dateKey) {
       daysWithRecords.get(event.dateKey).push(event);
     }
     for (const [i,doc] of statsDocs.entries()) {
-      if (!doc.exists) continue;
+      if (!doc?.exists) continue;
       if (!legacyByDay.has(days[i]) && Number(doc.data().visitors) > 0) legacyByDay.set(days[i], Number(doc.data().visitors));
       for (const {postId,views} of extractDailyPostViews(doc.data())) {
         viewCounts.set(postId, (viewCounts.get(postId) || 0)+views);
@@ -668,6 +670,8 @@ async function loadStatsForDate(dateKey) {
     const m = analytics.summarize(events);
     const count = (value, available, unit = "회") => available ? value.toLocaleString("ko-KR")+unit : "기록 없음";
     const clickCount = m.chat + m.chat_top + m.chat_bottom + m.chat_listing;
+    const kakaoCount = m.kakao_top + m.kakao_bottom + m.kakao_listing;
+    const kakaoMeasured = kakaoCount;
     const cards = [
       [mode === "day" ? "방문자 (브라우저 기준)" : "일별 방문자 합계 (브라우저 기준)", count(m.browserVisits,m.browserVisits,"명")],
       ["신규 방문자", count(m.newBrowsers,m.classified,"명")],
@@ -675,17 +679,18 @@ async function loadStatsForDate(dateKey) {
       ["재방문율", m.classified ? (100*m.returningBrowsers/m.classified).toFixed(1)+"%" : "기록 없음"],
       ["평균 체류시간", count(Math.round(m.engagedElapsed/(m.engagedMeasured || 1)/1000),m.engagedMeasured,"초")],
       ["전화 상담 버튼 클릭", count(m.phone,m.confirmed || m.phone)],
-      ["채팅 상담 버튼 클릭", count(clickCount,m.confirmed || clickCount)],
+      ["카카오톡 상담 버튼 클릭", count(kakaoCount,kakaoMeasured)],
+      ["이전 채팅 클릭 (서비스 미구분)", count(clickCount,clickCount)],
       ["매물 조회", count(dailyViews.reduce((sum,row)=>sum+row.views,0),dailyViews.length)],
-      ["활동 확인 세션", count(m.confirmed,metricsSnap.size)],
+      ["활동 확인 세션", count(m.confirmed,metricsSnap?.size)],
       ["기존 방문 기록", count([...legacyByDay.values()].reduce((sum,n)=>sum+n,0),legacyByDay.size,"건")],
       ["댓글", count(commentsSnap?.size || 0,commentsSnap,"개")]
     ];
-    if (metricsSnap.size) {
+    if (metricsSnap?.size) {
       cards.push(["자동접속 의심 (제외)", m.suspected + "회"], ["활동 미확인 (방문자에서 제외)", m.unconfirmed+"회"],
         ["지도 핀 클릭", m.pin+"회"], ["상세 열람", m.detail+"회"],
-        ["PC 상단 채팅 클릭", m.chat_top+"회"], ["모바일 하단 채팅 클릭", m.chat_bottom+"회"],
-        ["매물별 채팅 클릭", m.chat_listing+"회"], ["채팅창 열림", m.messenger+"회"],
+        ["카카오톡 상단 클릭", count(m.kakao_top,kakaoMeasured)], ["카카오톡 하단 클릭", count(m.kakao_bottom,kakaoMeasured)],
+        ["카카오톡 매물에서 클릭", count(m.kakao_listing,kakaoMeasured)], ["채팅창 열림", m.messenger+"회"],
         ["새 채팅 생성", m.chat_created+"회"], ["네이버 유료 태그", (m.sources["naver-paid"] || 0)+"회"],
         ["네이버 일반검색 추정", (m.sources["naver-organic"] || 0)+"회"], ["네이버 기타·미분류",
           ((m.sources["naver-referral"] || 0)+(m.sources["naver-unknown"] || 0))+"회"]);
@@ -770,26 +775,58 @@ async function loadStatsForDate(dateKey) {
       detailNote.textContent = "개별 방문 상세는 일별 보기에서 확인할 수 있습니다."; statsVisits.append(detailNote);
     }
     if (statsVisits && mode === "day") {
-      const visits = visitsSnap.docs.map(doc => doc.data()).sort((a,b) => {
-        const at=a.createdAt?.seconds||0, bt=b.createdAt?.seconds||0; return at-bt;
-      });
-      if (!visits.length) {
-        const empty=document.createElement("p"); empty.className="stats-empty";
-        empty.textContent="이 날짜에는 방문 상세 기록이 없습니다. (기능 적용 전 방문은 상세가 없습니다.)";
-        statsVisits.append(empty);
-      } else {
-        visits.forEach(visit => {
-          const row=document.createElement("div"); row.className="visit-detail-row";
-          const time=document.createElement("strong");
-          time.textContent=visit.createdAt?.toDate ? visit.createdAt.toDate().toLocaleTimeString("ko-KR", {timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "시간 확인 중";
-          const source=document.createElement("span"); source.textContent=visit.source || "기타";
-          const device=document.createElement("span"); device.textContent=visit.device || "-";
-          const path=document.createElement("code"); path.textContent=String(visit.landingPath || "/").split(/[?#]/)[0];
-          const ref=document.createElement("small"); ref.textContent=visit.referrerHost ? `유입: ${visit.referrerHost}` : "유입: 직접접속";
-          row.append(time,source,device,path,ref); statsVisits.append(row);
-        });
+      const rows = analytics.visitDetails(events, (visitsSnap?.docs || []).map(doc=>doc.data()));
+      const titles = new Map(posts.map(post=>[post.id,post.title]));
+      const appendText = (into, tag, value) => {
+        const element = document.createElement(tag);
+        element.textContent = value;
+        into.append(element);
+        return element;
+      };
+      if (!rows.length) appendText(statsVisits,"p",(!visitsSnap || !metricsSnap)
+        ? "방문 상세를 일부 또는 전부 불러오지 못했습니다."
+        : "이 날짜에 저장된 방문 상세 기록이 없습니다.").className = "stats-empty";
+      let next = 0;
+      const more = document.createElement("button");
+      more.type = "button";
+      const duration = ms => ms === null ? "기록 없음" : Math.round(ms/1000) + "초";
+      function showNext() {
+        for (const visit of rows.slice(next,next+50)) {
+          const row = document.createElement("div");
+          row.className = "stats-visit-entry";
+          appendText(row,"strong",analytics.displayTime(visit.at));
+          appendText(row,"span",visit.type + " · " + visit.source);
+          if (visit.keyword) appendText(row,"span","확인된 유입 검색어: " + visit.keyword);
+          if (visit.legacy) {
+            const facts = [visit.device, visit.path, visit.referrer].filter(Boolean);
+            appendText(row,"small",["이전 방문 기록 (중복 여부 미확인)",...facts].join(" · "));
+          }
+          else {
+            appendText(row,"small","활성 탭 체류 " + duration(visit.dwell)
+              + (visit.confirmed ? "" : " · 활동 미확인 (방문자 집계 제외)")
+              + (visit.kakao ? " · 카카오톡 상담 클릭 " + visit.kakao + "회" : ""));
+            if (visit.viewed.length) {
+              const list = document.createElement("ul");
+              for (const item of visit.viewed) appendText(list,"li",(titles.get(item.id) || "매물 "+item.id)
+                + " · " + item.views + "회 · 매물 체류 " + duration(item.ms));
+              row.append(list);
+            }
+            if (visit.anonymousDetails) appendText(row,"small","기존 상세 열람 " + visit.anonymousDetails + "회 (매물 식별 기록 없음)");
+            if (!visit.viewed.length && !visit.anonymousDetails) appendText(row,"small","연결된 매물 열람 기록 없음");
+          }
+          statsVisits.insertBefore(row,more);
+        }
+        next += 50;
+        more.hidden = next >= rows.length;
+        more.textContent = "방문 기록 더 보기 (" + Math.max(rows.length-next,0) + "건 남음)";
+      }
+      if (rows.length) {
+        statsVisits.append(more);
+        more.addEventListener("click",showNext);
+        showNext();
       }
     }
+    if (statsSearches && !searchesSnap) statsSearches.textContent = "검색어 기록을 불러오지 못했습니다.";
     if (statsSearches && searchesSnap) {
       const grouped = new Map();
       (searchesSnap?.docs || []).forEach(doc => {
@@ -813,13 +850,14 @@ async function loadStatsForDate(dateKey) {
           const title=document.createElement("strong"); title.textContent=keyword;
           const count=document.createElement("b"); count.textContent=info.count + "회";
           const latest=document.createElement("small"); latest.className="search-latest";
-          latest.textContent=info.latest ? "최근 " + info.latest.toLocaleTimeString("ko-KR", {timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit"}) : "";
+          latest.textContent=info.latest ? "최근 " + analytics.displayTime(+info.latest) : "";
           row.append(rank,title,latest,count); statsSearches.append(row);
         });
       }
     }
     statsStatus.textContent = (first === last ? first : first + " ~ " + last) + " (한국시간)"
-      + (m.classified && m.classified !== m.browserVisits ? " · 일부 방문 유형 미분류" : "");
+      + (m.classified && m.classified !== m.browserVisits ? " · 일부 방문 유형 미분류" : "")
+      + (!visitsSnap || !metricsSnap || !searchesSnap || statsDocs.some(doc=>!doc) ? " · 일부 기록 조회 실패" : "");
   } catch (error) {
     if (request !== statsRequest || !isAdmin) return;
     console.error("날짜별 통계를 불러오지 못했습니다.", error);

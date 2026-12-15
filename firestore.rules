@@ -132,17 +132,21 @@ service cloud.firestore {
     match /visitMetrics/{eventId} {
       allow read: if isAdmin();
       allow create: if !isAdmin() && request.resource.data.keys().hasAll(['dateKey','session','kind','ms','createdAt'])
-        && request.resource.data.keys().hasOnly(['dateKey','session','kind','ms','createdAt','source','keyword','repeat'])
+        && request.resource.data.keys().hasOnly(['dateKey','session','kind','ms','createdAt','source','keyword','repeat','postId'])
         && request.resource.data.dateKey is string && request.resource.data.dateKey.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && request.resource.data.session is string && request.resource.data.session.matches('[a-f0-9-]{36}')
         && request.resource.data.ms is int && request.resource.data.ms >= 0 && request.resource.data.ms <= 86400000
         && request.resource.data.createdAt == request.time
+        && (!request.resource.data.keys().hasAny(['postId'])
+          || (request.resource.data.kind in ['detail','checkpoint','end']
+            && request.resource.data.postId is string
+            && request.resource.data.postId.matches('[a-zA-Z0-9_-]{1,120}')))
         && (
           (request.resource.data.kind in ['visit','bot']
             && request.resource.data.source in ['naver-paid','naver-organic','naver-referral','naver-unknown','direct','other']
             && validMetricKeyword(request.resource.data.keyword)
             && (request.resource.data.kind != 'visit' || request.resource.data.repeat is bool))
-          || (request.resource.data.kind in ['interaction','end','checkpoint','pin','detail','phone','chat','messenger','chat_top','chat_bottom','chat_listing','chat_created']
+          || (request.resource.data.kind in ['interaction','end','checkpoint','pin','detail','phone','chat','messenger','chat_top','chat_bottom','chat_listing','chat_created','kakao_top','kakao_bottom','kakao_listing']
             && !request.resource.data.keys().hasAny(['source','keyword','repeat']))
         );
       allow delete: if isAdmin();
