@@ -118,7 +118,7 @@
         }
         if (e.kind === "checkpoint" || e.kind === "end") {
           dwell = Math.max(dwell ?? 0,e.ms);
-          if (current?.id === e.postId) current.end = Math.max(current.end ?? current.start,e.ms);
+          if (current && current.id === e.postId) current.end = Math.max(current.end ?? current.start,e.ms);
         }
       }
       finish();
