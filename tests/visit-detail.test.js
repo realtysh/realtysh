@@ -37,3 +37,17 @@ test("new Kakao events are not conflated with legacy chat clicks",()=>{
   const out=summarize([e("a","chat_top",10),e("a","kakao_top",11),e("a","kakao_listing",12),e("b","bot",3),e("b","kakao_bottom",8)]);
   assert.deepEqual([out.chat_top,out.kakao_top,out.kakao_bottom,out.kakao_listing],[1,1,0,1]);
 });
+
+test("ordinary page dwell events cannot hide visitor rows", () => {
+  const rows = visitDetails([
+    e("first","visit",0,{createdAt:stamp("2026-12-15T13:00:29Z"),repeat:false}),
+    e("first","checkpoint",1200), e("first","end",2000),
+    e("repeat","visit",0,{createdAt:stamp("2026-12-15T13:01:02Z"),repeat:true}),
+    e("repeat","detail",10), e("repeat","end",900)
+  ], [{createdAt:stamp("2026-12-15T12:11:43Z")}]);
+  assert.deepEqual(rows.map(r=>[displayTime(r.at),r.type,r.dwell]),[
+    ["2026-12-15 22:01:02","재방문",900],
+    ["2026-12-15 22:00:29","신규 방문",2000],
+    ["2026-12-15 21:11:43","분류 기록 없음",null]
+  ]);
+});
