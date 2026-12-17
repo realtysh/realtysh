@@ -70,6 +70,11 @@ const dealTypes = {
 let database = null;
 let auth = null;
 let posts = [];
+let listingRequest = null;
+let listingsLoadedAt = -Infinity;
+let listingRevision = 0;
+let listingRetryAt = -Infinity;
+const LISTING_CACHE_MS = 5 * 60 * 1000;
 let isAdmin = false;
 let selectedKind = "all";
 const lotteSignatureHash = "#lotte-signature";
@@ -212,8 +217,22 @@ function createPostCard(post) {
     memo.disabled=true;
     const save=createTextElement("button","post-edit-button","저장");
     save.type="button";save.disabled=true;
-    panel.append(memo,save);card.append(panel);
-    ref.get().then(snap=>{if(!allowed())return;memo.value=String(snap.data()?.memo||"");memo.disabled=false;}).catch(()=>{if(allowed())memo.placeholder="메모 조회 실패 — 새로고침";});
+    const loadMemo=createTextElement("button","post-edit-button","비밀메모 보기");
+    loadMemo.type="button";
+    memo.hidden=true;save.hidden=true;
+    panel.append(loadMemo,memo,save);card.append(panel);
+    loadMemo.addEventListener("click",async()=>{
+      if(!allowed()||loadMemo.disabled)return;
+      loadMemo.disabled=true;
+      try {
+        const snap=await ref.get();
+        if(!allowed())return;
+        memo.value=String(snap.data()?.memo||"");
+        memo.disabled=false;memo.hidden=false;save.hidden=false;loadMemo.hidden=true;
+      } catch {
+        if(allowed()){loadMemo.textContent="비밀메모 다시 읽기";loadMemo.disabled=false;}
+      }
+    });
     memo.addEventListener("input",()=>{save.disabled=false;save.textContent="저장";});
     save.addEventListener("click",async()=>{if(!allowed()||memo.disabled)return;save.disabled=true;memo.disabled=true;try{await ref.set({memo:window.realtyshPrivacy.clean(memo.value),postId:post.id},{merge:true});if(allowed())save.textContent="완료";}catch(e){if(allowed()){save.textContent="재시도";save.disabled=false;}}finally{if(allowed())memo.disabled=false;}});
   }
@@ -341,6 +360,7 @@ function updateListings() {
 }
 
 function showListings(kind = selectedKind) {
+  void loadListings();
   selectedMapGroup = null; selectedMapListings = null;document.getElementById("map-clear").hidden=true;
   const wasLotte = selectedKind === "lotteSignature";
   selectedKind = kind;
@@ -525,7 +545,7 @@ function updateAdminControls() {
   const newsCreateControl = document.querySelector("#news-create");
   if (newsCreateControl) newsCreateControl.hidden = !isAdmin;
   if (adminTodayStats) adminTodayStats.hidden = !isAdmin;
-  if (isAdmin) loadAdminTodayStats();
+  if (isAdmin) { void loadListings(); void loadAdminTodayStats(); }
   renderPosts();
   if (typeof renderNeighborhoodNews === "function") renderNeighborhoodNews();
 }
@@ -624,6 +644,20 @@ function ensureSearchStatsSection() {
 }
 
 let statsRequest = 0;
+let statsOwner = null;
+const statsCache = new Map();
+function cachedStats(owner, key, read) {
+  if (statsOwner !== owner) {statsOwner = owner; statsCache.clear();}
+  const now = performance.now(), hit = statsCache.get(key);
+  if (hit && hit.expires > now) return hit.promise;
+  if (statsCache.size >= 24) statsCache.delete(statsCache.keys().next().value);
+  const promise = Promise.resolve().then(read);
+  statsCache.set(key,{promise,expires:now + 60000});
+  promise.then(values => {
+    if (values.some(v => v === null || Array.isArray(v) && v.includes(null)) && statsCache.get(key)?.promise === promise) statsCache.delete(key);
+  }, () => {if (statsCache.get(key)?.promise === promise) statsCache.delete(key);});
+  return promise;
+}
 async function loadStatsForDate(dateKey) {
   if (!database || !isAdmin || !statsStatus || !statsSummary || !statsList) return;
   const request = ++statsRequest;
@@ -641,13 +675,13 @@ async function loadStatsForDate(dateKey) {
     const metricRange = ref => mode === "day" ? ref.where("dateKey", "==", first)
       : ref.where("dateKey", ">=", first).where("dateKey", "<=", last);
     const start = getKoreaDateRange(first).start, end = getKoreaDateRange(last).end;
-    const [statsDocs, commentsSnap, visitsSnap, searchesSnap, metricsSnap] = await Promise.all([
+    const [statsDocs, commentsSnap, visitsSnap, searchesSnap, metricsSnap] = await cachedStats(auth.currentUser?.uid, [mode,first,last].join(":"), () => Promise.all([
       Promise.all(days.map(day => database.collection("dailyStats").doc(day).get().catch(() => null))),
       database.collectionGroup("comments").where("createdAt", ">=", start).where("createdAt", "<", end).get().catch(() => null),
       metricRange(database.collection("visitorEvents")).get().catch(() => null),
       metricRange(database.collection("searchEvents")).get().catch(() => null),
       metricRange(database.collection("visitMetrics")).get().catch(() => null)
-    ]);
+    ]));
     if (request !== statsRequest || !isAdmin) return;
     const viewCounts = new Map(), events = (metricsSnap?.docs || []).map(doc => doc.data()), daysWithRecords = new Map();
     const legacyByDay = new Map();
@@ -718,9 +752,9 @@ async function loadStatsForDate(dateKey) {
             ? (100 * totals.consultationVisits / totals.confirmed).toFixed(1) + "% (" + totals.consultationVisits + "/" + totals.confirmed + "세션)"
             : "활동 확인 세션 없음";
         };
-        const [before, after] = await Promise.all([
+        const [before, after] = await cachedStats(auth.currentUser?.uid, "compare:"+yesterday, () => Promise.all([
           read(key(-7), key(-1)), yesterday >= key(1) ? read(key(1), yesterday < key(7) ? yesterday : key(7)) : "집계 대기"
-        ]);
+        ]));
         comparison.textContent = "변경 전 " + before + " · 변경 후 " + after
           + (yesterday >= key(1) && yesterday < key(7) ? " (7일 집계 중)" : "")
           + ". 배포일 제외. 활동 확인 세션 중 전화 클릭 또는 채팅창 열림이 있었던 비율이며, 통계 도입 전 날짜의 기록은 없습니다.";
@@ -874,6 +908,7 @@ function openStatsDialog() {
 
 function connectAdminAuth() {
   auth.onAuthStateChanged(async (user) => {
+    if (statsOwner !== user?.uid) { statsCache.clear(); statsOwner = user?.uid; ++statsRequest; if (statsDialog?.open) statsDialog.close(); }
     isAdmin = false;
     if (user && !user.isAnonymous) {
       try {
@@ -982,6 +1017,9 @@ async function deletePost(postId) {
 
   try {
     const batch=database.batch();batch.delete(database.collection("posts").doc(postId));batch.delete(database.collection("naverDrafts").doc("postMemo_"+postId));await batch.commit();
+    ++listingRevision;
+    posts = posts.filter(item => item.id !== postId);
+    renderPosts();
     setFirebaseStatus("게시글을 삭제했습니다.", "connected");
   } catch (error) {
     setConnectionError(error);
@@ -1635,6 +1673,10 @@ postForm.addEventListener("submit", async (event) => {
   };
   postData.photoUrls = postData.photoUrls.filter((url) => !removedPhotos.has(url));
 
+  if (editingPostId && postForm.elements.namedItem("privateMemo")?.disabled) {
+    postFormStatus.textContent = "비밀메모 확인을 마친 뒤 저장해 주세요.";
+    return;
+  }
   savePostButton.disabled = true;
   postFormStatus.textContent = "저장 중입니다.";
 
@@ -1679,7 +1721,14 @@ postForm.addEventListener("submit", async (event) => {
       const batch=database.batch();batch.set(postReference,{...postData,createdAt:timestamp,updatedAt:timestamp});batch.set(memoRef,memoData,{merge:true});await batch.commit();
       setFirebaseStatus("게시글을 등록했습니다.", "connected");
     }
+    ++listingRevision;
+    const touch = firebase.firestore.Timestamp.now();
+    const saved = {...currentPost,...postData,id:postReference.id,createdAt:currentPost?.createdAt || touch,updatedAt:touch};
+    const others = posts.filter(item => item.id !== saved.id).map(item => wantsPinned && item.featuredPinned ? {...item,featuredPinned:false}:item);
+    posts = editingPostId ? posts.map(item => item.id === saved.id ? saved : wantsPinned && item.featuredPinned ? {...item,featuredPinned:false} : item) : [saved,...others];
     postDialog.close();
+    clearRequestedEditUrl();
+    renderPosts();
     postForm.reset();
     legalAdStatus.textContent = "";
     editingPostId = null;
@@ -1725,6 +1774,26 @@ mainNav.querySelectorAll("a").forEach((link) => {
   });
 });
 
+// Only the map/list (or an authorized admin) needs listing documents.
+function loadListings() {
+  if (!database) return Promise.resolve();
+  if (listingRequest) return listingRequest;
+  if (performance.now() < listingRetryAt) return Promise.resolve();
+  if (performance.now() - listingsLoadedAt < LISTING_CACHE_MS) return Promise.resolve();
+  const revision = listingRevision;
+  listingRequest = database.collection("posts").orderBy("createdAt", "desc").get().then(snapshot => {
+    if (revision !== listingRevision) return;
+    posts = snapshot.docs.map(doc => ({id:doc.id,...doc.data()}));
+    listingsLoadedAt = performance.now();
+    renderPosts();
+    setFirebaseStatus("공개 게시판 연결됨", "connected");
+  }).catch(error => {
+    listingRetryAt = performance.now() + (error?.code === "resource-exhausted" ? 60000 : 5000);
+    setConnectionError(error);
+  }).finally(() => { listingRequest = null; });
+  return listingRequest;
+}
+
 async function connectFirebase() {
   const config = window.REALTYSH_FIREBASE_CONFIG;
   if (!config || typeof firebase === "undefined") {
@@ -1739,12 +1808,8 @@ async function connectFirebase() {
     database = firebase.firestore();
     auth = firebase.auth();
     connectAdminAuth();
-    connectNeighborhoodNews();
-    database.collection("posts").orderBy("createdAt", "desc").onSnapshot((snapshot) => {
-      posts = snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
-      renderPosts();
-      setFirebaseStatus("공개 게시판 연결됨", "connected");
-    }, setConnectionError);
+    if (!listingView.hidden || featuredGrid || new URLSearchParams(location.search).has("edit")) void loadListings();
+    else setFirebaseStatus("매물 검색 준비 완료", "connected");
   } catch (error) {
     setConnectionError(error);
   }
@@ -2004,14 +2069,14 @@ function renderNeighborhoodNews(){
   const body=newsNode('div','news-content');if(item.html)body.innerHTML=safeNewsHtml(item.html);else {body.textContent=item.content||'';body.style.whiteSpace='pre-wrap'}article.append(body);
   if(isAdmin){const actions=newsNode('div','news-detail-actions');const edit=newsNode('button','','수정');edit.type='button';edit.addEventListener('click',()=>showNewsEditor(item));const del=newsNode('button','news-delete','삭제');del.type='button';del.addEventListener('click',async()=>{if(!confirm('이 소식을 삭제할까요?'))return;try{await newsCollection().doc(item.id).delete();selectedNewsId=null;resetNewsEditor()}catch(err){console.error(err);alert('삭제하지 못했습니다.')}});actions.append(edit,del);article.append(actions)}
   const comments=newsNode('section','news-comments');comments.append(newsNode('strong','','댓글'));const commentList=newsNode('div','news-comment-list','댓글을 불러오는 중입니다.');comments.append(commentList);
-  newsCommentUnsubscribe=newsCollectionComments(item.id).orderBy('createdAt','asc').onSnapshot(snap=>{commentList.replaceChildren(...snap.docs.map(d=>newsNode('p','',d.data().message)));if(!snap.size)commentList.textContent='첫 댓글을 남겨보세요.'},()=>{commentList.textContent='댓글을 불러오지 못했습니다.'});
+  newsCollectionComments(item.id).orderBy('createdAt','asc').get().then(snap=>{commentList.replaceChildren(...snap.docs.map(d=>newsNode('p','',d.data().message)));if(!snap.size)commentList.textContent='첫 댓글을 남겨보세요.'},()=>{commentList.textContent='댓글을 불러오지 못했습니다.'});
   const form=newsNode('form','news-comment-form');const input=document.createElement('input');input.required=true;input.maxLength=500;input.placeholder='댓글을 입력하세요';const submit=newsNode('button','','댓글 등록');submit.type='submit';form.append(input,submit);form.addEventListener('submit',async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;submit.disabled=true;try{await newsCollection().doc(item.id).collection('comments').add({message,createdAt:firebase.firestore.FieldValue.serverTimestamp()});input.value=''}catch(err){console.error(err);alert('댓글을 등록하지 못했습니다.')}finally{submit.disabled=false}});comments.append(form);article.append(comments);newsList.append(article);return;
  }
  if(!neighborhoodNews.length){newsList.append(newsNode('p','news-empty','등록된 우리동네 소식이 없습니다.'));return}
  for(const item of neighborhoodNews){const button=newsNode('button','news-list-row');button.type='button';const title=newsNode('strong','',item.title);const date=newsNode('time','',newsDate(item.createdAt));const arrow=newsNode('span','','›');button.append(title,date,arrow);button.addEventListener('click',()=>{selectedNewsId=item.id;resetNewsEditor();renderNeighborhoodNews();neighborhoodDialog?.scrollTo({top:0,behavior:'instant'})});newsList.append(button)}
 }
 function newsCollectionComments(id){return newsCollection().doc(id).collection('comments')}
-function connectNeighborhoodNews(){if(!database)return;newsCollection().orderBy('createdAt','desc').onSnapshot(snap=>{neighborhoodNews=snap.docs.map(d=>({id:d.id,...d.data()}));renderNeighborhoodNews()},err=>{console.error(err);newsList.textContent='우리동네 소식을 불러오지 못했습니다.'})}
+function connectNeighborhoodNews(){if(!database)return;newsCollection().orderBy('createdAt','desc').get().then(snap=>{neighborhoodNews=snap.docs.map(d=>({id:d.id,...d.data()}));renderNeighborhoodNews()},err=>{console.error(err);newsList.textContent='우리동네 소식을 불러오지 못했습니다.'})}
 newsForm?.addEventListener('submit',async e=>{e.preventDefault();if(!database||!isAdmin)return;const title=newsForm.elements.title.value.trim();const html=safeNewsHtml(newsEditor.innerHTML);const content=newsEditor.innerText.trim();if(!title||!content){newsStatus.textContent='제목과 내용을 입력해 주세요.';return}if(new Blob([html]).size>850000){newsStatus.textContent='사진 용량이 너무 큽니다. 사진 수를 줄여 주세요.';return}
  newsSaveButton.disabled=true;newsStatus.textContent='저장 중입니다.';
  try{const now=firebase.firestore.FieldValue.serverTimestamp();if(newsEditId.value){await newsCollection().doc(newsEditId.value).update({title,content,html,updatedAt:now})}else{await newsCollection().add({title,content,html,createdAt:now,updatedAt:now})}resetNewsEditor();newsStatus.textContent='';}catch(err){console.error(err);newsStatus.textContent='저장하지 못했습니다. 관리자 권한과 저장 용량을 확인해 주세요.'}finally{newsSaveButton.disabled=false}
