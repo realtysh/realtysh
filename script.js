@@ -930,16 +930,40 @@ function openStatsDialog() {
   statsDialog.showModal(); loadStatsForDate(statsDate.value);
 }
 
+function syncAdminSharedFilesLink(raw) {
+  document.getElementById("admin-shared-files")?.remove();
+  if (!isAdmin || !adminAccess || typeof raw !== "string") return;
+  let url;
+  try { url = new URL(raw); } catch { return; }
+  if (url.username || url.password || url.search || url.hash) return;
+  const isFileShare = url.origin === "https://gofile.me" &&
+    /^\/[A-Za-z0-9]{3,24}\/[A-Za-z0-9_-]{5,48}$/.test(url.pathname);
+  const isQuickConnect = raw.trim() === raw &&
+    /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.quickconnect\.to\/?$/i.test(raw) &&
+    url.protocol === "https:" && !url.port && url.pathname === "/";
+  if (!isFileShare && !isQuickConnect) return;
+  const link = document.createElement("a");
+  link.id = "admin-shared-files";
+  link.className = "nav-text-button";
+  link.textContent = "현진부동산 공유자료";
+  link.href = url.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  adminAccess.before(link);
+}
+
 function connectAdminAuth() {
   auth.onAuthStateChanged(async (user) => {
     if (statsOwner !== user?.uid) { statsCache.clear(); statsOwner = user?.uid; ++statsRequest; if (statsDialog?.open) statsDialog.close(); }
     isAdmin = false;
+    syncAdminSharedFilesLink(null);
     if (user && !user.isAnonymous) {
       try {
         const adminSnapshot = await database.collection("admins").doc(user.uid).get();
         if (auth.currentUser?.uid !== user.uid) return;
         if (adminSnapshot.exists) {
           isAdmin = true;
+          if (!adminSnapshot.metadata.fromCache) syncAdminSharedFilesLink(adminSnapshot.get("nasShareUrl"));
         } else {
           await auth.signOut();
           adminFormStatus.textContent = "관리자 권한이 확인되지 않는 계정입니다.";

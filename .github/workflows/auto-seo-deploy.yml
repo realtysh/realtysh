@@ -1,13 +1,16 @@
 name: Auto SEO and Firebase Deploy
 
 on:
-  schedule:
-    # Check a small listing revision fingerprint hourly; do not rebuild unchanged listings.
-    - cron: "13 * * * *"
   workflow_dispatch:
+    inputs:
+      refresh_seo:
+        description: Refresh public listing SEO only when deliberately requested
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [ main ]
-    # 홈페이지 핵심 파일이 main에 반영되면 즉시 SEO 재생성 + Firebase 재배포.
+    # 홈페이지 파일 변경은 기존 검색 파일을 재사용하여 Firebase Hosting에 배포.
     # main을 홈페이지의 기준본(source of truth)으로 유지해야 예약 실행이 구버전을 덮어쓰지 않습니다.
     paths:
       - 'index.html'
@@ -15,7 +18,6 @@ on:
       - 'visit-analytics.js'
       - 'market-map.js'
       - '.github/scripts/check-hosting-source.js'
-      - '.github/scripts/stage-hosting.js'
       - 'firebase-config.js'
       - 'generate-seo.js'
       - 'listing-premium.js'
@@ -55,9 +57,11 @@ jobs:
           node-version: '22'
 
       - name: Generate SEO pages, sitemap and RSS from Firestore
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_seo == true
         run: node generate-seo.js
 
       - name: Save generated SEO files back to repository
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_seo == true
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
@@ -73,12 +77,12 @@ jobs:
               node generate-seo.js
             fi
 
-            if [[ -z "$(git status --porcelain -- posts sitemap.xml rss.xml seo-build.json)" ]]; then
+            if [[ -z "$(git status --porcelain -- posts sitemap.xml rss.xml)" ]]; then
               echo "SEO files are already current."
               break
             fi
 
-            git add posts sitemap.xml rss.xml seo-build.json
+            git add posts sitemap.xml rss.xml
             git commit -m "Auto SEO update"
 
             if git push origin HEAD:main; then
@@ -95,28 +99,7 @@ jobs:
             fi
           done
 
-      - name: Check whether the SEO snapshot needs hosting deployment
-        id: hosting
-        if: github.event_name == 'schedule'
-        shell: bash
-        run: |
-          local_digest="$(node -p 'require("./seo-build.json").digest')"
-          [[ "$local_digest" =~ ^[a-f0-9]{64}$ ]]
-          read_digest() {
-            curl --silent --fail --max-time 12 -H 'Cache-Control: no-cache' "$1/seo-build.json" |
-              node -e 'const b=require("node:fs").readFileSync(0,"utf8"); try{console.log(JSON.parse(b).digest)}catch{}'
-          }
-          live_digest="$(read_digest https://realtysh.com || true)"
-          fallback_digest="$(read_digest https://realtysh-51b01.web.app || true)"
-          if [[ "$local_digest" == "$live_digest" && "$local_digest" == "$fallback_digest" ]]; then
-            echo "needed=false" >> "$GITHUB_OUTPUT"
-            echo "Live SEO snapshot unchanged. No Hosting redeployment needed."
-          else
-            echo "needed=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Create Firebase service account file
-        if: github.event_name != 'schedule' || steps.hosting.outputs.needed == 'true'
         shell: bash
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -164,10 +147,7 @@ jobs:
           fi
 
       - name: Deploy Firebase Hosting
-        if: github.event_name != 'schedule' || steps.hosting.outputs.needed == 'true'
         env:
-          # The generator has already finished on this exact workspace.
-          REALTYSH_SEO_PREBUILT: "1"
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
         shell: bash
         run: |
