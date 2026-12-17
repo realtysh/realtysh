@@ -877,8 +877,13 @@ function syncAdminSharedFilesLink(raw) {
   if (!isAdmin || !adminAccess || typeof raw !== "string") return;
   let url;
   try { url = new URL(raw); } catch { return; }
-  if (url.origin !== "https://gofile.me" || url.username || url.password ||
-      url.search || url.hash || !/^\/[A-Za-z0-9]{3,24}\/[A-Za-z0-9_-]{5,48}$/.test(url.pathname)) return;
+  if (url.username || url.password || url.search || url.hash) return;
+  const isFileShare = url.origin === "https://gofile.me" &&
+    /^\/[A-Za-z0-9]{3,24}\/[A-Za-z0-9_-]{5,48}$/.test(url.pathname);
+  const isQuickConnect = raw.trim() === raw &&
+    /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.quickconnect\.to\/?$/i.test(raw) &&
+    url.protocol === "https:" && !url.port && url.pathname === "/";
+  if (!isFileShare && !isQuickConnect) return;
   const link = document.createElement("a");
   link.id = "admin-shared-files";
   link.className = "nav-text-button";
