@@ -54,7 +54,7 @@
           addressKeys: new Set([address, hit.address?.address_name, hit.road_address?.address_name].filter(Boolean).map(addressKey)),
           region,
           searchRegion: hit.address?.region_2depth_name || hit.road_address?.region_2depth_name || "",
-          searchDong: hit.address?.region_3depth_h_name || hit.address?.region_3depth_name || hit.road_address?.region_3depth_name || "",
+          searchDongs: [...new Set([hit.address?.region_3depth_h_name, hit.address?.region_3depth_name, hit.road_address?.region_3depth_name].filter(Boolean))],
           parcelKey: addressKey(hit.address?.address_name || hit.road_address?.address_name || address),
         });
       });
@@ -328,7 +328,7 @@
       geocoder = new kakao.maps.services.Geocoder();
       window.lookupMarketSearchLocations = async (addresses) => new Map(await inBatches(addresses, async (address) => {
         const hit = await locate(address);
-        return [address, { region: hit?.searchRegion, dong: hit?.searchDong }];
+        return [address, { region: hit?.searchRegion, dongs: hit?.searchDongs }];
       }));
       window.dispatchEvent(new Event("market-search-locations-ready"));
       if (kakao.maps.services.Places) places = new kakao.maps.services.Places();

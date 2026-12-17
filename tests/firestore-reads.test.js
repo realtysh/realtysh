@@ -14,7 +14,7 @@ test("first customer landing fetches no listings; map shares one 131-doc read an
   let now=0, reads=0, renders=0, finish, reject, errors=0;
   const box=vm.createContext({
     database:{collection(name){assert.equal(name,"posts");return {orderBy(){return {get(){reads++;return new Promise((ok,no)=>{finish=ok;reject=no})}}}}}},
-    performance:{now:()=>now},renderPosts:()=>renders++,setFirebaseStatus:()=>{},setConnectionError:()=>errors++
+    window:{realtyshPrivacy:require("../listing-privacy")},isAdmin:false,performance:{now:()=>now},renderPosts:()=>renders++,setFirebaseStatus:()=>{},setConnectionError:()=>errors++
   });
   vm.runInContext(between(main,"let posts = [];","let isAdmin = false;")+between(main,"function loadListings() {","async function connectFirebase"),box);
   assert.equal(reads,0);
@@ -61,4 +61,29 @@ test("no permanent Firestore listeners remain; private memo needs a click and fa
   assert.match(detail,/if \(snapshot.exists\) void loadComments\(\)/);
   assert.match(detail,/function loadComments\(\)[\s\S]{0,190}\.get\(\)/);
   assert.doesNotMatch(between(detail,"    auth.onAuthStateChanged","    database.collection(\"posts\").doc(postId).get()"),/loadComments\(\)/);
+});
+
+test("only the edited card is recreated and auth changes discard private card DOM", () => {
+  const main=src("script.js"); let creates=0; const children=[];
+  const grid={append:card=>children.push(card),replaceChildren:()=>{children.length=0}};
+  const box=vm.createContext({propertyGrid:grid,posts:Array.from({length:131},(_,i)=>({id:"fixture-"+i})),isAdmin:true,auth:{currentUser:{uid:"test-admin"}},createPostCard(){creates++;const card={replaceWith(next){children.splice(children.indexOf(card),1,next)},remove(){children.splice(children.indexOf(card),1)}};return card;}});
+  vm.runInContext(between(main,"const postCards =","function renderPosts"),box);
+  box.reconcilePostCards(); assert.equal(children.length,131); assert.equal(creates,131);
+  const old=children[1];vm.runInContext("posts[0]={...posts[0],price:123}",box);box.reconcilePostCards();
+  assert.equal(creates,132);assert.equal(children[1],old);
+  box.isAdmin=false;box.reconcilePostCards();assert.equal(creates,263);assert.equal(children.length,131);assert.notEqual(children[1],old);
+});
+test("presentation price and redaction preserve source and remove private units", () => {
+  const {displayPrice,publicListing}=require("../listing-privacy");
+  assert.equal(displayPrice("49,500\uB9CC\uC6D0"),"4\uC5B5 9,500\uB9CC\uC6D0");
+  assert.equal(displayPrice("500/80"),"500\uB9CC\uC6D0 / 80\uB9CC\uC6D0");
+  assert.equal(displayPrice("unknown range"),"unknown range");
+  const original={location:"101\uB3D9 410\uD638",privateMemo:"SECRET",propertyTable:[["\uD638\uC218","410","\uCE35","4"]]};
+  const safe=publicListing(original);assert.doesNotMatch(JSON.stringify(safe),/410|SECRET/);
+  assert.match(safe.location,/101/);assert.equal(original.privateMemo,"SECRET");
+});
+test("road address lookup retains both returned dong names without splitting listing identity", () => {
+  const map=src("market-map.js"),main=src("script.js");
+  assert.match(map,/searchDongs: \[\.\.\.new Set\(\[hit\.address\?\.region_3depth_h_name, hit\.address\?\.region_3depth_name, hit\.road_address\?\.region_3depth_name\]/);
+  assert.match(main,/\.marketDongs \|\| "\[\]"\)\.includes\(dong\)/);
 });

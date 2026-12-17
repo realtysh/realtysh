@@ -3,7 +3,7 @@
 // 실행: node generate-seo.js
 const fs=require("fs"), path=require("path"), {createHash}=require("node:crypto");
 const { withComputedPremium } = require("./listing-premium.js");
-const {listingFeature,clean}=require("./listing-privacy");
+const {listingFeature,clean,displayPrice,publicListing}=require("./listing-privacy");
 const ROOT=__dirname, POSTS_DIR=path.join(ROOT,"posts");
 const PROJECT_ID="realtysh-51b01", SITE="https://realtysh.com";
 const FIRESTORE_URL=`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/posts`;
@@ -41,8 +41,8 @@ function propertyTableHtml(p){const ps=pairs(p.propertyTable);if(!ps.length)retu
 function jsonLd(id,p,canonical){const image=[p.representativePhotoUrl,...(Array.isArray(p.photoUrls)?p.photoUrls:[]),p.imageUrl].filter(Boolean);return JSON.stringify({"@context":"https://schema.org","@type":"RealEstateListing",name:p.title||"시흥 부동산 매물",description:seoDescription(id,p),url:canonical,image,offers:{"@type":"Offer",priceSpecification:{"@type":"PriceSpecification",description:p.price||"가격 문의"}},address:p.location||"시흥시",additionalProperty:pairs(p.propertyTable).map(([name,value])=>({"@type":"PropertyValue",name,value}))}).replace(/</g,"\\u003c")}
 
 function html(id,p){
- p=withComputedPremium(p,id);
- const title=esc(p.title||"시흥 부동산 매물"), price=esc(p.price||"가격 문의"), location=esc(p.location||"시흥시"), description=esc(seoDescription(id,p));
+ p=withComputedPremium(publicListing(p),id);
+ const title=esc(p.title||"시흥 부동산 매물"), price=esc(displayPrice(p.price)||"가격 문의"), location=esc(p.location||"시흥시"), description=esc(seoDescription(id,p));
  const canonical=`${SITE}/posts/${encodeURIComponent(id)}.html`;
  const tableHtml=propertyTableHtml(p), hasTable=Boolean(tableHtml);
  const typeName=esc(PROPERTY_TYPES[p.propertyType]||"매물"), dealName=esc(DEAL_TYPES[p.dealType]||"거래");
@@ -75,7 +75,7 @@ ${image?`<meta property="og:image" content="${esc(image)}">`:""}
 <script src="firebase-config.js?v=__BUILD_ID__" defer></script>
 <script src="../visit-analytics.js?v=4" defer></script>
 <script src="../channel-chat.js?v=kakao-20261215" defer></script>
-<script src="../listing-privacy.js?v=2" defer></script>
+<script src="../listing-privacy.js?v=3" defer></script>
 <script src="../listing-premium.js?v=1" defer></script>
 <script src="../post.js?v=listing-premium-1&amp;visit=4" defer></script>
 </head>
@@ -171,7 +171,8 @@ function generate(posts,root=ROOT,now=new Date()){
  const prev=fs.existsSync(siteFile)?fs.readFileSync(siteFile,"utf8"):"";
  assertListingSnapshot(posts,prev);
  const prior=new Map([...prev.matchAll(/<loc>https:\/\/realtysh\.com\/posts\/([^<]+)\.html<\/loc>\s*<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map(m=>[m[1],m[2]]));
- const files=posts.map(p=>{
+ const files=posts.map(raw=>{
+  const p=publicListing(raw);
   if(!/^[A-Za-z0-9_-]+$/.test(p.id)) throw new Error("Invalid listing ID");
   const file=p.id+".html";
   return {p,file,rendered:html(p.id,p)};

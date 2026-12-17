@@ -122,6 +122,7 @@ function safeImageUrl(value) {
 }
 
 function createPostCard(post) {
+  post = window.realtyshPrivacy.publicListing?.(post) ?? post;
   const card = document.createElement("article");
   card.className = "property-card";
   card.dataset.kind = post.propertyType;
@@ -130,9 +131,9 @@ function createPostCard(post) {
   card.dataset.marketArea = listingAreaInSquareMeters(post.propertyType, propertyRows);
   const geography = listingAddressParts(post.location);
   card.dataset.marketRegion = geography.region;
-  card.dataset.marketDong = geography.dong;
+  card.dataset.marketDongs = JSON.stringify(geography.dong ? [geography.dong] : []);
   card.dataset.lotteSignature = String(isLotteSignaturePresale(post, propertyRows));
-  card.dataset.mapAddress = String(post.location||'').replace(/\s*외\s*\d+\s*필지.*$/,'').replace(/\s+\d+동\s*\d+호.*$/,'').replace(/\s+\d+호.*$/,'').replace(/\s+\d+동(?:\s+\d+층)?\s*$/,'').replace(/\s+\d+층\s*$/,'').trim().replace(/^(?:경기도\s+)?시흥시\s+/,'경기도 시흥시 ');
+  card.dataset.mapAddress = String(post.location||'').replace(/\s*\[\uD638\uC218 \uBE44\uACF5\uAC1C\].*$/,'').replace(/\s*외\s*\d+\s*필지.*$/,'').replace(/\s+\d+동\s*\d+호.*$/,'').replace(/\s+\d+호.*$/,'').replace(/\s+\d+동(?:\s+\d+층)?\s*$/,'').replace(/\s+\d+층\s*$/,'').trim().replace(/^(?:경기도\s+)?시흥시\s+/,'경기도 시흥시 ');
   // Use one map group for the two address forms of the same 2BL development site.
   if (post.propertyType === "presale"
       && /롯데캐슬\s*시그니처\s*\(?2\s*(?:블럭|블록|BL)/i.test(post.title || "")
@@ -184,7 +185,7 @@ function createPostCard(post) {
 
   const title = document.createElement("h3");
   title.textContent = post.title || "제목 없는 매물";
-  const price = createTextElement("p", "property-price", post.price);
+  const price = createTextElement("p", "property-price", (window.realtyshPrivacy.displayPrice?.(post.price) ?? post.price));
   const location = createTextElement("p", "property-list-location", post.location || "위치 미입력");
   const views = createTextElement("p", "property-views", `조회 ${post.views || 0}`);
   details.append(meta, title, price);
@@ -284,7 +285,7 @@ function updateMarketOptions(control, initialLabel, options) {
 function refreshMarketDongOptions() {
   const options = new Set([...propertyGrid.children]
     .filter((card) => !marketRegion.value || card.dataset.marketRegion === marketRegion.value)
-    .map((card) => card.dataset.marketDong).filter(Boolean));
+    .flatMap((card) => JSON.parse(card.dataset.marketDongs || "[]")));
   updateMarketOptions(marketDong, "전체 동", [...options].sort(marketOrder.compare).map((name) => [name, name]));
 }
 
@@ -303,10 +304,11 @@ function enrichMarketLocations() {
     let changed = false;
     cards.forEach((card) => {
       const hit = byAddress.get(card.dataset.mapAddress);
-      if (!card.isConnected || !hit?.region || !hit?.dong) return;
-      if (card.dataset.marketRegion !== hit.region || card.dataset.marketDong !== hit.dong) {
+      if (!card.isConnected || !hit?.region || !hit.dongs?.length) return;
+      const dongs=JSON.stringify(hit.dongs);
+      if (card.dataset.marketRegion !== hit.region || card.dataset.marketDongs !== dongs) {
         card.dataset.marketRegion = hit.region;
-        card.dataset.marketDong = hit.dong;
+        card.dataset.marketDongs = dongs;
         changed = true;
       }
     });
@@ -341,7 +343,7 @@ function updateListings() {
       ? card.dataset.lotteSignature === "true"
       : selectedKind === "all" || card.dataset.kind === selectedKind;
     const matchesMarket = (!region || card.dataset.marketRegion === region)
-      && (!dong || card.dataset.marketDong === dong) && matchesDeal && matchesKind
+      && (!dong || JSON.parse(card.dataset.marketDongs || "[]").includes(dong)) && matchesDeal && matchesKind
       && within(card.dataset.marketPrice, price) && within(card.dataset.marketArea, area);
     card.dataset.mapEligible = String(matchesMarket);
     card.hidden = !(matchesMarket && (!selectedMapListings || selectedMapListings.has(card.dataset.mapListingId)));
@@ -458,7 +460,7 @@ function renderFeaturedPosts() {
     );
 
     const title = createTextElement("h3", "featured-card-title", post.title || "제목 없는 매물");
-    const price = createTextElement("p", "featured-card-price", post.price || "가격 문의");
+    const price = createTextElement("p", "featured-card-price", (window.realtyshPrivacy.displayPrice?.(post.price) ?? post.price) || "가격 문의");
 
     const table = normalizePropertyTable(post.propertyTable);
     const valueByLabel = (label) => {
@@ -529,8 +531,30 @@ function renderFeaturedPosts() {
     return card;
   }));
 }
+const postCards = new Map();
+let postCardOwner = null;
+function reconcilePostCards() {
+  const owner = isAdmin ? auth.currentUser?.uid || null : null;
+  if (owner !== postCardOwner) {
+    propertyGrid.replaceChildren();
+    postCards.clear();
+    postCardOwner = owner;
+  }
+  const ids = new Set(posts.map(post => post.id));
+  for (const [id, previous] of postCards) {
+    if (!ids.has(id)) { previous.card.remove(); postCards.delete(id); }
+  }
+  for (const post of posts) {
+    const previous = postCards.get(post.id);
+    if (previous?.post === post) continue;
+    const card = createPostCard(post);
+    if (previous) previous.card.replaceWith(card);
+    else propertyGrid.append(card);
+    postCards.set(post.id, {post, card});
+  }
+}
 function renderPosts() {
-  propertyGrid.replaceChildren(...posts.map(createPostCard));
+  reconcilePostCards();
   refreshMarketRegions();
   enrichMarketLocations();
   renderFeaturedPosts();
@@ -1783,7 +1807,10 @@ function loadListings() {
   const revision = listingRevision;
   listingRequest = database.collection("posts").orderBy("createdAt", "desc").get().then(snapshot => {
     if (revision !== listingRevision) return;
-    posts = snapshot.docs.map(doc => ({id:doc.id,...doc.data()}));
+    posts = snapshot.docs.map(doc => {
+      const value={id:doc.id,...doc.data()};
+      return isAdmin ? value : window.realtyshPrivacy.publicListing(value);
+    });
     listingsLoadedAt = performance.now();
     renderPosts();
     setFirebaseStatus("공개 게시판 연결됨", "connected");

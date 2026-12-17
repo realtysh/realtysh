@@ -169,6 +169,7 @@ function formatPropertyTableValue(label, value) {
 }
 
 function renderPost(post) {
+  post = window.realtyshPrivacy.publicListing?.(post) ?? post;
   if (!post) {
     postExists = false;
     setPostStatus("게시글을 찾을 수 없거나 삭제되었습니다.");
@@ -196,7 +197,7 @@ function renderPost(post) {
   const description = typeof post.description === "string" ? post.description : "";
   document.querySelector("#post-detail-description").textContent = description;
   document.querySelector("#post-description-section").hidden = !description.trim();
-  document.querySelector("#post-detail-price").textContent = post.price || "가격 문의";
+  document.querySelector("#post-detail-price").textContent = (window.realtyshPrivacy.displayPrice?.(post.price) ?? post.price) || "가격 문의";
   document.querySelector("#post-detail-views").textContent = isAdmin ? `조회 ${post.views || 0}` : "";  
 
   const propertyTable = normalizePropertyTable(post.propertyTable);
