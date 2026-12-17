@@ -85,7 +85,7 @@
     if (typeof firebase === 'undefined' || !window.REALTYSH_FIREBASE_CONFIG) return false;
     if (!firebase.apps.length) firebase.initializeApp(window.REALTYSH_FIREBASE_CONFIG);
     db = firebase.firestore(); auth = firebase.auth();
-    db.collection('siteContent').doc('homeNotice').onSnapshot(snap => {
+    db.collection('siteContent').doc('homeNotice').get().then(snap => {
       const value = snap.data()?.ticker;
       show(typeof value === 'string' && value.trim() ? value : defaultText);
       readStatus.hidden = true;

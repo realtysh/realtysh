@@ -18,9 +18,10 @@ const postId = queryPostId || (staticPostMatch ? decodeURIComponent(staticPostMa
 const isStaticSeoPage = Boolean(staticPostMatch);
 let database = null;
 let auth = null;
-let unsubscribePost = null;
-let unsubscribeComments = null;
-let unsubscribePrivateComments = null;
+let pageActive = true;
+let privateRequest = 0;
+let publicComments = null;
+let privateCommentUid = null;
 let isAdmin = false;
 let authUser = null;
 let postExists = false;
@@ -122,15 +123,14 @@ function setMeta(selector, value, attribute = "content") {
 }
 
 function updateSeo(post) {
+  if (isStaticSeoPage) return; // Keep canonical server-rendered metadata intact.
   const title = `${post.title || "시흥 부동산 매물"} | 현진부동산`;
   const text = seoText(post) || "현진부동산 매물 상세정보입니다.";
   const description = text.slice(0, 300);
-  const canonical = isStaticSeoPage ? `https://realtysh.com/posts/${encodeURIComponent(postId)}.html` : `https://realtysh.com/post.html?id=${encodeURIComponent(postId)}`;
-  const keywords = [...new Set([post.location, propertyTypes[post.propertyType], dealTypes[post.dealType], post.title, ...propertyPairs(post.propertyTable).flat()].filter(Boolean))].join(", ").slice(0, 1000);
+  const canonical = `https://realtysh.com/posts/${encodeURIComponent(postId)}.html`;
   const image = [post.representativePhotoUrl, ...(Array.isArray(post.photoUrls) ? post.photoUrls : []), post.imageUrl].map(safeImageUrl).find(Boolean);
   document.title = title;
   setMeta('meta[name="description"]', description);
-  setMeta('meta[name="keywords"]', keywords);
   setMeta('meta[property="og:title"]', title);
   setMeta('meta[property="og:description"]', description);
   setMeta('meta[property="og:type"]', "website");
@@ -169,6 +169,7 @@ function formatPropertyTableValue(label, value) {
 }
 
 function renderPost(post) {
+  post = window.realtyshPrivacy.publicListing?.(post) ?? post;
   if (!post) {
     postExists = false;
     setPostStatus("게시글을 찾을 수 없거나 삭제되었습니다.");
@@ -196,7 +197,7 @@ function renderPost(post) {
   const description = typeof post.description === "string" ? post.description : "";
   document.querySelector("#post-detail-description").textContent = description;
   document.querySelector("#post-description-section").hidden = !description.trim();
-  document.querySelector("#post-detail-price").textContent = post.price || "가격 문의";
+  document.querySelector("#post-detail-price").textContent = (window.realtyshPrivacy.displayPrice?.(post.price) ?? post.price) || "가격 문의";
   document.querySelector("#post-detail-views").textContent = isAdmin ? `조회 ${post.views || 0}` : "";  
 
   const propertyTable = normalizePropertyTable(post.propertyTable);
@@ -316,6 +317,8 @@ function createCommentItem(documentSnapshot, isPrivate) {
       const collection = isPrivate ? "privateComments" : "comments";
       try {
         await database.collection("posts").doc(postId).collection(collection).doc(documentSnapshot.id).delete();
+        if (isPrivate) void connectPrivateComments(true);
+        else void loadComments();
       } catch (error) {
         console.error("댓글 삭제에 실패했습니다.", error);
         window.alert("댓글을 삭제하지 못했습니다. Firestore 규칙을 확인해 주세요.");
@@ -327,6 +330,7 @@ function createCommentItem(documentSnapshot, isPrivate) {
 }
 
 function renderComments(snapshot) {
+  publicComments = snapshot;
   const comments = snapshot.docs;
   commentList.replaceChildren(...comments.map((document) => createCommentItem(document, false)));
   commentsStatus.hidden = comments.length > 0;
@@ -340,13 +344,30 @@ function renderPrivateComments(snapshot) {
   privateCommentsStatus.textContent = comments.length ? "" : "확인할 비밀댓글이 없습니다.";
 }
 
-function connectPrivateComments() {
-  if (!postExists || !isAdmin || unsubscribePrivateComments) return;
+function loadComments() {
+  return database.collection("posts").doc(postId).collection("comments").orderBy("createdAt", "desc").get()
+    .then(snapshot => {if (pageActive) renderComments(snapshot);}, error => {
+      if (!pageActive) return;
+      console.error("댓글 조회 실패",error);
+      commentsStatus.textContent = "댓글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
+      commentsStatus.hidden = false;
+    });
+}
+function connectPrivateComments(refresh = false) {
+  const uid = auth.currentUser?.uid;
+  if (!pageActive || !postExists || !isAdmin || !uid || (!refresh && privateCommentUid === uid)) return;
+  privateCommentUid = uid;
+  const req = ++privateRequest;
+  const current = () => pageActive && req === privateRequest && isAdmin && auth.currentUser?.uid === uid;
   const comments = database.collection("posts").doc(postId).collection("privateComments");
   privateCommentsAdminLabel.hidden = false;
-  unsubscribePrivateComments = comments.orderBy("createdAt", "desc").onSnapshot(renderPrivateComments, (error) => {
-    console.error("비밀댓글 조회에 실패했습니다.", error);
-    privateCommentsStatus.textContent = `비밀댓글을 불러오지 못했습니다 (${error.code || "unknown"}): ${error.message || "상세 오류가 없습니다."}`;
+  return comments.orderBy("createdAt", "desc").get().then(snapshot => {
+    if (current()) renderPrivateComments(snapshot);
+  }, error => {
+    if (!current()) return;
+    privateCommentUid = null;
+    console.error("비밀댓글 조회 실패",error);
+    privateCommentsStatus.textContent = "비밀댓글을 불러오지 못했습니다.";
     privateComments.hidden = false;
   });
 }
@@ -374,6 +395,8 @@ commentForm.addEventListener("submit", async (event) => {
     };
     const collection = isSecret ? "privateComments" : "comments";
     await database.collection("posts").doc(postId).collection(collection).add(comment);
+    if (isSecret) void connectPrivateComments(true);
+    else void loadComments();
     commentForm.reset();
     commentFormStatus.textContent = isSecret
       ? "비밀댓글을 등록했습니다. 관리자만 내용을 확인할 수 있습니다."
@@ -409,7 +432,7 @@ let viewAuthReady = false;
 let listingLoaded = false;
 let viewRecorded = false;
 function recordLoadedPostView() {
-  if (!viewAuthReady || !listingLoaded || viewRecorded || isAdmin || window.realtyshAnalytics?.suspected()) return;
+  if (!pageActive || !viewAuthReady || !listingLoaded || viewRecorded || isAdmin || window.realtyshAnalytics?.suspected()) return;
   viewRecorded = true;
   window.realtyshAnalytics?.detail(postId);
   const batch = database.batch();
@@ -433,17 +456,11 @@ function connectPostPage() {
     if (firebase.apps.length === 0) firebase.initializeApp(config);
     database = firebase.firestore();
     auth = firebase.auth();
-    unsubscribeComments = database.collection("posts").doc(postId).collection("comments")
-      .orderBy("createdAt", "desc")
-      .onSnapshot(renderComments, (error) => {
-        console.error("댓글 조회에 실패했습니다.", error);
-        commentsStatus.textContent = "댓글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
-        commentsStatus.hidden = false;
-      });
     auth.onAuthStateChanged(async (user) => {
+      if (!pageActive) return;
       if (authUser?.uid !== user?.uid) {
-        unsubscribePrivateComments?.();
-        unsubscribePrivateComments = null;
+        ++privateRequest;
+        privateCommentUid = null;
         privateCommentList.replaceChildren();
         privateComments.hidden = true;
       }
@@ -452,29 +469,25 @@ function connectPostPage() {
       if (user && !user.isAnonymous) {
         try {
           const adminSnapshot = await database.collection("admins").doc(user.uid).get();
-          if (auth.currentUser?.uid !== user.uid) return;
+          if (!pageActive || auth.currentUser?.uid !== user.uid) return;
           isAdmin = adminSnapshot.exists;
         } catch (error) {
           console.error("관리자 권한 확인에 실패했습니다.", error);
         }
       }
       ownerActions.hidden = !isAdmin;
-      unsubscribeComments?.();
-      unsubscribeComments = database.collection("posts").doc(postId).collection("comments").orderBy("createdAt", "desc").onSnapshot(renderComments);
-      if (isAdmin) {
-        unsubscribePrivateComments?.();
-        unsubscribePrivateComments = null;
-      } else {
-        privateComments.hidden = true;
-      }
+      if (publicComments) renderComments(publicComments);
+      if (!isAdmin) privateComments.hidden = true;
       connectPrivateComments();
       viewAuthReady = true;
       window.realtyshAnalytics?.start(database, () => !isAdmin);
       recordLoadedPostView();
     });
-    unsubscribePost = database.collection("posts").doc(postId).onSnapshot((snapshot) => {
+    database.collection("posts").doc(postId).get().then((snapshot) => {
+      if (!pageActive) return;
       renderPost(snapshot.exists ? snapshot.data() : null);
       listingLoaded = snapshot.exists;
+      if (snapshot.exists) void loadComments();
       recordLoadedPostView();
     }, (error) => {
       console.error("게시글 조회에 실패했습니다.", error);
@@ -488,9 +501,7 @@ function connectPostPage() {
   }
 }
 
-window.addEventListener("pagehide", () => {
-  unsubscribePost?.();
-  unsubscribeComments?.();
-  unsubscribePrivateComments?.();
+window.addEventListener("pagehide", event => {
+  if (!event.persisted) { pageActive = false; ++privateRequest; }
 });
 connectPostPage();

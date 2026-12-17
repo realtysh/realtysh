@@ -83,19 +83,31 @@ function renderNeighborhoodNews(){
   const back=newsNode('button','news-back','← 목록으로');back.type='button';back.addEventListener('click',()=>{selectedNewsId=null;history.pushState({},'', 'news.html');resetNewsEditor();renderNeighborhoodNews();window.scrollTo({top:0,behavior:'instant'})});newsList.append(back);
   const article=newsNode('article','news-item');article.append(newsNode('h3','news-detail-title',item.title),newsNode('time','',newsDate(item.createdAt)));
   const body=newsNode('div','news-content');if(item.html)body.innerHTML=safeNewsHtml(item.html);else {body.textContent=item.content||'';body.style.whiteSpace='pre-wrap'}article.append(body);
-  if(isAdmin){const actions=newsNode('div','news-detail-actions');const edit=newsNode('button','','수정');edit.type='button';edit.addEventListener('click',()=>showNewsEditor(item));const del=newsNode('button','news-delete','삭제');del.type='button';del.addEventListener('click',async()=>{if(!confirm('이 소식을 삭제할까요?'))return;try{await newsCollection().doc(item.id).delete();selectedNewsId=null;history.replaceState({},'','news.html');resetNewsEditor()}catch(err){console.error(err);alert('삭제하지 못했습니다.')}});actions.append(edit,del);article.append(actions)}
+  if(isAdmin){const actions=newsNode('div','news-detail-actions');const edit=newsNode('button','','수정');edit.type='button';edit.addEventListener('click',()=>showNewsEditor(item));const del=newsNode('button','news-delete','삭제');del.type='button';del.addEventListener('click',async()=>{if(!confirm('이 소식을 삭제할까요?'))return;try{await newsCollection().doc(item.id).delete();selectedNewsId=null;history.replaceState({},'','news.html');resetNewsEditor();connectNeighborhoodNews()}catch(err){console.error(err);alert('삭제하지 못했습니다.')}});actions.append(edit,del);article.append(actions)}
   const comments=newsNode('section','news-comments');comments.append(newsNode('strong','','댓글'));const commentList=newsNode('div','news-comment-list','댓글을 불러오는 중입니다.');comments.append(commentList);
-  newsCommentUnsubscribe=newsCollectionComments(item.id).orderBy('createdAt','asc').onSnapshot(snap=>{commentList.replaceChildren(...snap.docs.map(d=>newsNode('p','',d.data().message)));if(!snap.size)commentList.textContent='첫 댓글을 남겨보세요.'},()=>{commentList.textContent='댓글을 불러오지 못했습니다.'});
-  const form=newsNode('form','news-comment-form');const input=document.createElement('input');input.required=true;input.maxLength=500;input.placeholder='댓글을 입력하세요';const submit=newsNode('button','','댓글 등록');submit.type='submit';form.append(input,submit);form.addEventListener('submit',async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;submit.disabled=true;try{await newsCollection().doc(item.id).collection('comments').add({message,createdAt:firebase.firestore.FieldValue.serverTimestamp()});input.value=''}catch(err){console.error(err);alert('댓글을 등록하지 못했습니다.')}finally{submit.disabled=false}});comments.append(form);article.append(comments);newsList.append(article);return;
+  const refreshComments=()=>readNewsComments(item.id, commentList);
+  void refreshComments();
+  const form=newsNode('form','news-comment-form');const input=document.createElement('input');input.required=true;input.maxLength=500;input.placeholder='댓글을 입력하세요';const submit=newsNode('button','','댓글 등록');submit.type='submit';form.append(input,submit);form.addEventListener('submit',async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;submit.disabled=true;try{await newsCollection().doc(item.id).collection('comments').add({message,createdAt:firebase.firestore.FieldValue.serverTimestamp()});input.value=''; newsCommentCache.delete(item.id); void refreshComments()}catch(err){console.error(err);alert('댓글을 등록하지 못했습니다.')}finally{submit.disabled=false}});comments.append(form);article.append(comments);newsList.append(article);return;
  }
  if(!neighborhoodNews.length){newsList.append(newsNode('p','news-empty','등록된 우리동네 소식이 없습니다.'));return}
  for(const item of neighborhoodNews){const button=newsNode('button','news-list-row');button.type='button';const title=newsNode('strong','',item.title);const date=newsNode('time','',newsDate(item.createdAt));const arrow=newsNode('span','','›');button.append(title,date,arrow);button.addEventListener('click',()=>{selectedNewsId=item.id;history.pushState({},'', 'news.html?id='+encodeURIComponent(item.id));resetNewsEditor();renderNeighborhoodNews();window.scrollTo({top:0,behavior:'instant'})});newsList.append(button)}
 }
+const newsCommentCache = new Map();
+function readNewsComments(id,list) {
+  const now = performance.now();
+  let hit = newsCommentCache.get(id);
+  if(!hit || hit.expires < now){
+    if(newsCommentCache.size >= 20) newsCommentCache.delete(newsCommentCache.keys().next().value);
+    hit={expires:now+60000,promise:newsCollectionComments(id).orderBy('createdAt','asc').get()};
+    newsCommentCache.set(id,hit);
+  }
+  return hit.promise.then(snap=>{list.replaceChildren(...snap.docs.map(d=>newsNode('p','',d.data().message)));if(!snap.size)list.textContent='첫 댓글을 남겨보세요.'},()=>{if(newsCommentCache.get(id)===hit)newsCommentCache.delete(id);list.textContent='댓글을 불러오지 못했습니다.'});
+}
 function newsCollectionComments(id){return newsCollection().doc(id).collection('comments')}
-function connectNeighborhoodNews(){if(!database)return;newsCollection().orderBy('createdAt','desc').onSnapshot(snap=>{neighborhoodNews=snap.docs.map(d=>({id:d.id,...d.data()}));renderNeighborhoodNews()},err=>{console.error(err);newsList.textContent='우리동네 소식을 불러오지 못했습니다.'})}
+function connectNeighborhoodNews(){if(!database)return;newsCollection().orderBy('createdAt','desc').get().then(snap=>{neighborhoodNews=snap.docs.map(d=>({id:d.id,...d.data()}));renderNeighborhoodNews()},err=>{console.error(err);newsList.textContent='우리동네 소식을 불러오지 못했습니다.'})}
 newsForm?.addEventListener('submit',async e=>{e.preventDefault();if(!database||!isAdmin)return;const title=newsForm.elements.title.value.trim();const html=safeNewsHtml(newsEditor.innerHTML);const content=newsEditor.innerText.trim();if(!title||!content){newsStatus.textContent='제목과 내용을 입력해 주세요.';return}if(new Blob([html]).size>850000){newsStatus.textContent='사진 용량이 너무 큽니다. 사진 수를 줄여 주세요.';return}
  newsSaveButton.disabled=true;newsStatus.textContent='저장 중입니다.';
- try{const now=firebase.firestore.FieldValue.serverTimestamp();if(newsEditId.value){await newsCollection().doc(newsEditId.value).update({title,content,html,updatedAt:now})}else{await newsCollection().add({title,content,html,createdAt:now,updatedAt:now})}resetNewsEditor();newsStatus.textContent='';}catch(err){console.error(err);newsStatus.textContent='저장하지 못했습니다. 관리자 권한과 저장 용량을 확인해 주세요.'}finally{newsSaveButton.disabled=false}
+ try{const now=firebase.firestore.FieldValue.serverTimestamp();if(newsEditId.value){await newsCollection().doc(newsEditId.value).update({title,content,html,updatedAt:now})}else{await newsCollection().add({title,content,html,createdAt:now,updatedAt:now})}resetNewsEditor();newsStatus.textContent='';connectNeighborhoodNews();}catch(err){console.error(err);newsStatus.textContent='저장하지 못했습니다. 관리자 권한과 저장 용량을 확인해 주세요.'}finally{newsSaveButton.disabled=false}
 });
 
 

@@ -55,7 +55,8 @@ function stage() {
   const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
   const postNames = [...new Set([...sitemap.matchAll(/<loc>https:\/\/realtysh\.com\/posts\/([A-Za-z0-9_-]+\.html)<\/loc>/g)]
     .map((item) => item[1]))];
-  const names = [...rootFiles, ...postNames.map((name) => "posts/" + name)];
+  const marker = fs.existsSync(path.join(root,"seo-build.json")) ? ["seo-build.json"] : [];
+  const names = [...rootFiles, ...marker, ...postNames.map((name) => "posts/" + name)];
   for (const name of names) regularFile(path.join(root, name));
   if (!postNames.length) throw new Error("No generated public listing pages.");
   directoryAt(cache, true);
