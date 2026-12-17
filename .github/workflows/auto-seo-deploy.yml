@@ -143,6 +143,8 @@ jobs:
 
       - name: Deploy Firebase Hosting
         env:
+          # The generator has already finished on this exact workspace.
+          REALTYSH_SEO_PREBUILT: "1"
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
         shell: bash
         run: |

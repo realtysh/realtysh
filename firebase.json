@@ -76,7 +76,7 @@
     ],
     "predeploy": [
       "node .github/scripts/check-hosting-source.js",
-      "node generate-seo.js",
+      "node generate-seo.js --predeploy",
       "node .github/scripts/check-hosting-source.js",
       "node .github/scripts/stage-hosting.js"
     ]

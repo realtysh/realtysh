@@ -3,7 +3,8 @@
 // 실행: node generate-seo.js
 const fs=require("fs"), path=require("path");
 const { withComputedPremium } = require("./listing-premium.js");
-const {listingFeature}=require("./listing-privacy");
+const {listingFeature,clean}=require("./listing-privacy");
+const PILOT_ID="hvp1bMuGFoQbUd7ldUyU";
 const ROOT=__dirname, POSTS_DIR=path.join(ROOT,"posts");
 const PROJECT_ID="realtysh-51b01", SITE="https://realtysh.com";
 const FIRESTORE_URL=`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/posts`;
@@ -20,13 +21,22 @@ function rows(v){return Array.isArray(v)?v.map(r=>Array.isArray(r)?r:(r&&Array.i
 function pairs(table){const out=[];for(const row of rows(table)){for(let i=0;i<row.length-1;i+=2){const k=String(row[i]??"").trim(),v=String(row[i+1]??"").trim();if(k&&v)out.push([k,v])}}return out}
 function publicText(p){return [p.title,p.location,PROPERTY_TYPES[p.propertyType],DEAL_TYPES[p.dealType],p.price,listingFeature(p.listingFeature),p.description,...pairs(p.propertyTable).flat()].filter(v=>String(v??"").trim()).join(" ").replace(/\s+/g," ").trim()}
 function desc(p){const text=publicText(p);return (text||"현진부동산 매물 상세정보입니다.").slice(0,300)}
+function seoDescription(id,p){
+ if(id!==PILOT_ID) return desc(p);
+ const parts=[p.location, PROPERTY_TYPES[p.propertyType], DEAL_TYPES[p.dealType], p.price, listingFeature(p.listingFeature)];
+ // The pilot takes the first complete public summary line, not invented keywords.
+ const line=String(p.description||"").split(/\r?\n/).find(v=>/^\s*\u2462\s*/.test(v));
+ const summary=line?.replace(/^\s*\u2462\s*[^:\n]*:\s*/, "") || "";
+ if(summary && !/[0-9]\s*\uD638(?![\uC120\uC2E4\uB3D9])|[0-9]\s*\uD638\uC2E4|@|\uBE44\uBC00\s*\uBA54\uBAA8/u.test(summary.normalize("NFKC"))) parts.push(summary);
+ return clean(parts.filter(Boolean).join(" ").replace(/\s+/g," ").trim()).slice(0,160) || desc({});
+}
 function keywords(p){return [...new Set([p.location,PROPERTY_TYPES[p.propertyType],DEAL_TYPES[p.dealType],p.title,...pairs(p.propertyTable).flatMap(([k,v])=>[k,v])].filter(Boolean).map(v=>String(v).trim()).filter(Boolean))].join(", ").slice(0,1000)}
 function propertyTableHtml(p){const ps=pairs(p.propertyTable);if(!ps.length)return "";return ps.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}
-function jsonLd(id,p,canonical){const image=[p.representativePhotoUrl,...(Array.isArray(p.photoUrls)?p.photoUrls:[]),p.imageUrl].filter(Boolean);return JSON.stringify({"@context":"https://schema.org","@type":"RealEstateListing",name:p.title||"시흥 부동산 매물",description:desc(p),url:canonical,image,offers:{"@type":"Offer",priceSpecification:{"@type":"PriceSpecification",description:p.price||"가격 문의"}},address:p.location||"시흥시",additionalProperty:pairs(p.propertyTable).map(([name,value])=>({"@type":"PropertyValue",name,value}))}).replace(/</g,"\\u003c")}
+function jsonLd(id,p,canonical){const image=[p.representativePhotoUrl,...(Array.isArray(p.photoUrls)?p.photoUrls:[]),p.imageUrl].filter(Boolean);return JSON.stringify({"@context":"https://schema.org","@type":"RealEstateListing",name:p.title||"시흥 부동산 매물",description:seoDescription(id,p),url:canonical,image,offers:{"@type":"Offer",priceSpecification:{"@type":"PriceSpecification",description:p.price||"가격 문의"}},address:p.location||"시흥시",additionalProperty:pairs(p.propertyTable).map(([name,value])=>({"@type":"PropertyValue",name,value}))}).replace(/</g,"\\u003c")}
 
 function html(id,p){
  p=withComputedPremium(p,id);
- const title=esc(p.title||"시흥 부동산 매물"), price=esc(p.price||"가격 문의"), location=esc(p.location||"시흥시"), description=esc(desc(p));
+ const title=esc(p.title||"시흥 부동산 매물"), price=esc(p.price||"가격 문의"), location=esc(p.location||"시흥시"), description=esc(seoDescription(id,p));
  const canonical=`${SITE}/posts/${encodeURIComponent(id)}.html`;
  const kw=esc(keywords(p)), tableHtml=propertyTableHtml(p), hasTable=Boolean(tableHtml);
  const typeName=esc(PROPERTY_TYPES[p.propertyType]||"매물"), dealName=esc(DEAL_TYPES[p.dealType]||"거래");
@@ -39,7 +49,7 @@ function html(id,p){
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f7f8f4">
 <meta name="description" content="${description}">
-<meta name="keywords" content="${kw}">
+${id===PILOT_ID?"":`<meta name="keywords" content="${kw}">`}
 <title>${title} | 현진부동산</title>
 <meta property="og:title" content="${title} | 현진부동산">
 <meta property="og:description" content="${description}">
@@ -85,8 +95,8 @@ ${image?`<meta property="og:image" content="${esc(image)}">`:""}
 </body></html>`;
 }
 async function allPosts(){const a=[];let token="";do{const u=new URL(FIRESTORE_URL);u.searchParams.set("pageSize","300");if(token)u.searchParams.set("pageToken",token);const r=await fetch(u);if(!r.ok)throw new Error(`Firestore 읽기 실패 (${r.status}): ${await r.text()}`);const d=await r.json();for(const doc of d.documents||[]){const id=doc.name.split("/").pop();a.push({id,_createTime:doc.createTime||"",_updateTime:doc.updateTime||doc.createTime||"",...fields(doc.fields||{})})}token=d.nextPageToken||""}while(token);return a}
-function sitemap(posts){const homeDate=isoDate(new Date());const items=[`  <url><loc>${SITE}/</loc><lastmod>${homeDate}</lastmod></url>`,...posts.map(p=>`  <url><loc>${SITE}/posts/${encodeURIComponent(p.id)}.html</loc><lastmod>${isoDate(p._updateTime)}</lastmod></url>`)];return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items.join("\n")}\n</urlset>\n`}
-function rss(posts){const latest=[...posts].sort((a,b)=>new Date(b._updateTime||0)-new Date(a._updateTime||0)).slice(0,50);const items=latest.map(p=>{const link=`${SITE}/posts/${encodeURIComponent(p.id)}.html`;return `  <item>\n    <title>${xml(p.title||"시흥 부동산 매물")}</title>\n    <link>${xml(link)}</link>\n    <guid isPermaLink="true">${xml(link)}</guid>\n    <pubDate>${rfcDate(p._updateTime||p._createTime)}</pubDate>\n    <description>${xml(desc(p))}</description>\n  </item>`}).join("\n");return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n<channel>\n  <title>현진부동산 최신 매물</title>\n  <link>${SITE}/</link>\n  <description>시흥 공장·창고·상가·토지·아파트·분양권 최신 매물 정보</description>\n  <language>ko</language>\n  <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>\n${items}\n</channel>\n</rss>\n`} 
+function sitemap(posts){const items=[`  <url><loc>${SITE}/</loc></url>`,...posts.map(p=>`  <url><loc>${SITE}/posts/${encodeURIComponent(p.id)}.html</loc><lastmod>${isoDate(p._seoDate||p._updateTime)}</lastmod></url>`)];return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items.join("\n")}\n</urlset>\n`}
+function rss(posts){const latest=[...posts].sort((a,b)=>new Date(b._seoDate||b._updateTime||0)-new Date(a._seoDate||a._updateTime||0)||a.id.localeCompare(b.id)).slice(0,50);const items=latest.map(p=>{const link=`${SITE}/posts/${encodeURIComponent(p.id)}.html`;return `  <item>\n    <title>${xml(p.title||"시흥 부동산 매물")}</title>\n    <link>${xml(link)}</link>\n    <guid isPermaLink="true">${xml(link)}</guid>\n    <pubDate>${rfcDate(p._seoDate||p._updateTime||p._createTime)}</pubDate>\n    <description>${xml(seoDescription(p.id,p))}</description>\n  </item>`}).join("\n");return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n<channel>\n  <title>현진부동산 최신 매물</title>\n  <link>${SITE}/</link>\n  <description>시흥 공장·창고·상가·토지·아파트·분양권 최신 매물 정보</description>\n  <language>ko</language>\n${items}\n</channel>\n</rss>\n`}
 // Fail closed before touching generated files if a partial snapshot would shrink the public site.
 function assertListingSnapshot(posts, previousSitemap) {
  const ids = new Set(posts.map(p => p.id));
@@ -96,6 +106,38 @@ function assertListingSnapshot(posts, previousSitemap) {
   throw new Error(`Hosting stopped: public listing count dropped from ${previous} to ${posts.length}; verify the Firestore snapshot first.`);
  }
 }
-async function main(){console.log("현진부동산 SEO 자동 생성 시작...");const posts=await allPosts();const previousPath=path.join(ROOT,"sitemap.xml");assertListingSnapshot(posts,fs.existsSync(previousPath)?fs.readFileSync(previousPath,"utf8"):"");fs.mkdirSync(POSTS_DIR,{recursive:true});const keep=new Set();for(const p of posts){const f=`${p.id}.html`;keep.add(f);fs.writeFileSync(path.join(POSTS_DIR,f),html(p.id,p),"utf8")}for(const f of fs.readdirSync(POSTS_DIR)){if(f.endsWith(".html")&&!keep.has(f))fs.unlinkSync(path.join(POSTS_DIR,f))}fs.writeFileSync(path.join(ROOT,"sitemap.xml"),sitemap(posts),"utf8");fs.writeFileSync(path.join(ROOT,"rss.xml"),rss(posts),"utf8");console.log(`완료: ${posts.length}개 매물 SEO 페이지 생성`);console.log("완료: sitemap.xml 갱신");console.log("완료: rss.xml 갱신");console.log("검토 후 Firebase Hosting을 배포하세요.")}
-module.exports = { html, publicText, sitemap, rss, assertListingSnapshot };
+function writeIfChanged(file, text){
+ if(fs.existsSync(file) && fs.readFileSync(file,"utf8").replace(/\r\n/g,"\n")===text) return false;
+ fs.writeFileSync(file,text,"utf8");
+ return true;
+}
+function generate(posts,root=ROOT,now=new Date()){
+ const siteFile=path.join(root,"sitemap.xml"), out=path.join(root,"posts");
+ const prev=fs.existsSync(siteFile)?fs.readFileSync(siteFile,"utf8"):"";
+ assertListingSnapshot(posts,prev);
+ const prior=new Map([...prev.matchAll(/<loc>https:\/\/realtysh\.com\/posts\/([^<]+)\.html<\/loc>\s*<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map(m=>[m[1],m[2]]));
+ const files=posts.map(p=>{
+  if(!/^[A-Za-z0-9_-]+$/.test(p.id)) throw new Error("Invalid listing ID");
+  const file=p.id+".html";
+  return {p,file,rendered:html(p.id,p)};
+ }).sort((a,b)=>a.file.localeCompare(b.file));
+ fs.mkdirSync(out,{recursive:true});
+ const keep=new Set(files.map(x=>x.file));
+ const dated=files.map(({p,file,rendered})=>{
+  const changed=writeIfChanged(path.join(out,file),rendered);
+  const old=prior.get(p.id);
+  return {...p,_seoDate:changed?(old?isoDate(now):isoDate(p._updateTime||now)):old||isoDate(p._createTime||p._updateTime||now)};
+ });
+ for(const f of fs.readdirSync(out)) if(f.endsWith(".html")&&!keep.has(f)) fs.unlinkSync(path.join(out,f));
+ writeIfChanged(siteFile,sitemap(dated));
+ writeIfChanged(path.join(root,"rss.xml"),rss(dated));
+ return dated;
+}
+async function main(){
+ if(process.argv.includes("--predeploy") && process.env.GITHUB_ACTIONS==="true" && process.env.REALTYSH_SEO_PREBUILT==="1") return;
+ const posts=await allPosts();
+ generate(posts);
+ console.log("SEO snapshot verified: "+posts.length+" public listings.");
+}
+module.exports = { html, publicText, sitemap, rss, assertListingSnapshot, generate, seoDescription };
 if (require.main === module) main().catch(e=>{console.error("\nSEO 자동 생성 실패:");console.error(e.message||e);process.exitCode=1});
