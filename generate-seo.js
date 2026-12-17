@@ -1,7 +1,7 @@
 // generate-seo.js
 // 현진부동산 Firestore 매물 -> /posts/<문서ID>.html + sitemap.xml + rss.xml 자동 생성
 // 실행: node generate-seo.js
-const fs=require("fs"), path=require("path");
+const fs=require("fs"), path=require("path"), {createHash}=require("node:crypto");
 const { withComputedPremium } = require("./listing-premium.js");
 const {listingFeature,clean}=require("./listing-privacy");
 const ROOT=__dirname, POSTS_DIR=path.join(ROOT,"posts");
@@ -99,7 +99,57 @@ ${image?`<meta property="og:image" content="${esc(image)}">`:""}
 <footer class="site-footer"><a class="wordmark footer-wordmark" href="index.html"><span class="wordmark-icon" aria-hidden="true">현</span><span>현진부동산</span></a><p>매물 정보와 이미지는 현진 공인중개사사무소가 제공합니다.</p><span class="copyright">© 2026 현진 공인중개사사무소</span></footer>
 </body></html>`;
 }
-async function allPosts(){const a=[];let token="";do{const u=new URL(FIRESTORE_URL);u.searchParams.set("pageSize","300");if(token)u.searchParams.set("pageToken",token);const r=await fetch(u);if(!r.ok)throw new Error(`Firestore 읽기 실패 (${r.status}): ${await r.text()}`);const d=await r.json();for(const doc of d.documents||[]){const id=doc.name.split("/").pop();a.push({id,_createTime:doc.createTime||"",_updateTime:doc.updateTime||doc.createTime||"",...fields(doc.fields||{})})}token=d.nextPageToken||""}while(token);return a}
+const FIRESTORE_ROOT=FIRESTORE_URL.slice(0,-"/posts".length);
+const STATE_FILE="seo-build.json";
+const hash=s=>createHash("sha256").update(s).digest("hex");
+async function requestJson(url, options, fetchFn=fetch){
+ const response=await fetchFn(url,{...options,signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw new Error("Firestore SEO request failed: HTTP "+response.status);
+ return response.json();
+}
+async function listingProbe(fetchFn=fetch){
+ const from=[{collectionId:"posts"}];
+ const run=(action,body)=>requestJson(FIRESTORE_ROOT+":"+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)},fetchFn);
+ const rows=await run("runAggregationQuery",{structuredAggregationQuery:{structuredQuery:{from},aggregations:[{alias:"total",count:{}}]}});
+ const aggregate=rows.find(r=>r.result?.aggregateFields?.total?.integerValue!=null);
+ const count=Number(aggregate?.result.aggregateFields.total.integerValue), readTime=aggregate?.readTime;
+ if(!Number.isSafeInteger(count)||count<1||!readTime) throw new Error("Invalid Firestore listing count or read time");
+ const latest=await run("runQuery",{readTime,structuredQuery:{from,select:{fields:[{fieldPath:"updatedAt"}]},orderBy:[{field:{fieldPath:"updatedAt"},direction:"DESCENDING"}],limit:1}});
+ const doc=latest.find(r=>r.document)?.document;
+ return {count,readTime,latest:doc?.fields?.updatedAt?.timestampValue||"",latestId:doc?.name?.split("/").pop()||""};
+}
+async function allPosts(readTime,fetchFn=fetch){
+ const posts=[], tokens=new Set(); let token="";
+ do {
+  const url=new URL(FIRESTORE_URL); url.searchParams.set("pageSize","300");
+  if(readTime)url.searchParams.set("readTime",readTime);
+  if(token)url.searchParams.set("pageToken",token);
+  const data=await requestJson(url,{},fetchFn);
+  for(const doc of data.documents||[]){const p=fields(doc.fields||{});posts.push({...p,id:doc.name.split("/").pop(),_createTime:doc.createTime||"",_updateTime:p.updatedAt||doc.createTime||""});}
+  token=data.nextPageToken||"";
+  if(token&&tokens.has(token))throw Error("Repeated Firestore pagination token"); if(token)tokens.add(token);
+ }while(token);
+ return posts;
+}
+async function refreshSeo(root, {fetchFn=fetch,force=false,version,now=new Date()}={}){
+ const probe=await listingProbe(fetchFn);
+ const revision=hash(JSON.stringify([version,probe.count,probe.latest,probe.latestId]));
+ const statePath=path.join(root,STATE_FILE);
+ let previous=""; try{previous=JSON.parse(fs.readFileSync(statePath,"utf8")).revision;}catch(e){if(e.code!=="ENOENT")throw e;}
+ if(!force&&previous===revision)return {changed:false,count:probe.count};
+ const posts=await allPosts(probe.readTime,fetchFn);
+ if(posts.length!==probe.count)throw Error("Incomplete Firestore listing snapshot");
+ if(!previous&&process.env.GITHUB_ACTIONS==="true"){
+  const current=fs.readFileSync(path.join(root,"sitemap.xml"),"utf8");
+  const published=[...current.matchAll(/<loc>https:\/\/realtysh\.com\/posts\/([A-Za-z0-9_-]+)\.html<\/loc>/g)].map(x=>x[1]).sort();
+  if(JSON.stringify(published)!==JSON.stringify(posts.map(p=>p.id).sort()))throw Error("Initial SEO rollout does not match the existing public listing IDs");
+ }
+ const built=generate(posts,root,now);
+ const names=["sitemap.xml","rss.xml",...built.map(p=>path.join("posts",p.id+".html"))];
+ const digest=hash(names.map(f=>hash(fs.readFileSync(path.join(root,f),"utf8").replace(/\r\n/g,"\n"))).join("\n"));
+ writeIfChanged(statePath,JSON.stringify({revision,digest})+"\n");
+ return {changed:true,count:posts.length};
+}
 function sitemap(posts){const items=[`  <url><loc>${SITE}/</loc></url>`,...posts.map(p=>`  <url><loc>${SITE}/posts/${encodeURIComponent(p.id)}.html</loc><lastmod>${isoDate(p._seoDate||p._updateTime)}</lastmod></url>`)];return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items.join("\n")}\n</urlset>\n`}
 function rss(posts){const latest=[...posts].sort((a,b)=>new Date(b._seoDate||b._updateTime||0)-new Date(a._seoDate||a._updateTime||0)||a.id.localeCompare(b.id)).slice(0,50);const items=latest.map(p=>{const link=`${SITE}/posts/${encodeURIComponent(p.id)}.html`;return `  <item>\n    <title>${xml(p.title||"시흥 부동산 매물")}</title>\n    <link>${xml(link)}</link>\n    <guid isPermaLink="true">${xml(link)}</guid>\n    <pubDate>${rfcDate(p._seoDate||p._updateTime||p._createTime)}</pubDate>\n    <description>${xml(seoDescription(p.id,p))}</description>\n  </item>`}).join("\n");return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n<channel>\n  <title>현진부동산 최신 매물</title>\n  <link>${SITE}/</link>\n  <description>시흥 공장·창고·상가·토지·아파트·분양권 최신 매물 정보</description>\n  <language>ko</language>\n${items}\n</channel>\n</rss>\n`}
 // Fail closed before touching generated files if a partial snapshot would shrink the public site.
@@ -140,9 +190,9 @@ function generate(posts,root=ROOT,now=new Date()){
 }
 async function main(){
  if(process.argv.includes("--predeploy") && process.env.GITHUB_ACTIONS==="true" && process.env.REALTYSH_SEO_PREBUILT==="1") return;
- const posts=await allPosts();
- generate(posts);
- console.log("SEO snapshot verified: "+posts.length+" public listings.");
+ const version=hash([__filename,path.join(ROOT,"listing-premium.js"),path.join(ROOT,"listing-privacy.js")].map(f=>fs.readFileSync(f,"utf8").replace(/\r\n/g,"\n")).join("\n"));
+ const result=await refreshSeo(ROOT,{version,force:process.argv.includes("--force")});
+ console.log(result.changed?"SEO snapshot verified: "+result.count+" public listings.":"Listing revision unchanged: skipped listing scan and generation.");
 }
-module.exports = { html, publicText, sitemap, rss, assertListingSnapshot, generate, seoDescription };
+module.exports = { html, publicText, sitemap, rss, assertListingSnapshot, generate, seoDescription, refreshSeo };
 if (require.main === module) main().catch(e=>{console.error("\nSEO 자동 생성 실패:");console.error(e.message||e);process.exitCode=1});

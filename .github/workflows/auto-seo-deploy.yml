@@ -2,8 +2,8 @@ name: Auto SEO and Firebase Deploy
 
 on:
   schedule:
-    # GitHub Actions cron uses UTC. Every 15 minutes. Automation verified 2026-10-22.
-    - cron: '*/15 * * * *'
+    # Check a small listing revision fingerprint hourly; do not rebuild unchanged listings.
+    - cron: "13 * * * *"
   workflow_dispatch:
   push:
     branches: [ main ]
@@ -15,6 +15,7 @@ on:
       - 'visit-analytics.js'
       - 'market-map.js'
       - '.github/scripts/check-hosting-source.js'
+      - '.github/scripts/stage-hosting.js'
       - 'firebase-config.js'
       - 'generate-seo.js'
       - 'listing-premium.js'
@@ -72,12 +73,12 @@ jobs:
               node generate-seo.js
             fi
 
-            if [[ -z "$(git status --porcelain -- posts sitemap.xml rss.xml)" ]]; then
+            if [[ -z "$(git status --porcelain -- posts sitemap.xml rss.xml seo-build.json)" ]]; then
               echo "SEO files are already current."
               break
             fi
 
-            git add posts sitemap.xml rss.xml
+            git add posts sitemap.xml rss.xml seo-build.json
             git commit -m "Auto SEO update"
 
             if git push origin HEAD:main; then
@@ -94,7 +95,28 @@ jobs:
             fi
           done
 
+      - name: Check whether the SEO snapshot needs hosting deployment
+        id: hosting
+        if: github.event_name == 'schedule'
+        shell: bash
+        run: |
+          local_digest="$(node -p 'require("./seo-build.json").digest')"
+          [[ "$local_digest" =~ ^[a-f0-9]{64}$ ]]
+          read_digest() {
+            curl --silent --fail --max-time 12 -H 'Cache-Control: no-cache' "$1/seo-build.json" |
+              node -e 'const b=require("node:fs").readFileSync(0,"utf8"); try{console.log(JSON.parse(b).digest)}catch{}'
+          }
+          live_digest="$(read_digest https://realtysh.com || true)"
+          fallback_digest="$(read_digest https://realtysh-51b01.web.app || true)"
+          if [[ "$local_digest" == "$live_digest" && "$local_digest" == "$fallback_digest" ]]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Live SEO snapshot unchanged. No Hosting redeployment needed."
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create Firebase service account file
+        if: github.event_name != 'schedule' || steps.hosting.outputs.needed == 'true'
         shell: bash
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -142,6 +164,7 @@ jobs:
           fi
 
       - name: Deploy Firebase Hosting
+        if: github.event_name != 'schedule' || steps.hosting.outputs.needed == 'true'
         env:
           # The generator has already finished on this exact workspace.
           REALTYSH_SEO_PREBUILT: "1"
