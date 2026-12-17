@@ -4,7 +4,6 @@
 const fs=require("fs"), path=require("path");
 const { withComputedPremium } = require("./listing-premium.js");
 const {listingFeature,clean}=require("./listing-privacy");
-const PILOT_ID="hvp1bMuGFoQbUd7ldUyU";
 const ROOT=__dirname, POSTS_DIR=path.join(ROOT,"posts");
 const PROJECT_ID="realtysh-51b01", SITE="https://realtysh.com";
 const FIRESTORE_URL=`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/posts`;
@@ -22,15 +21,22 @@ function pairs(table){const out=[];for(const row of rows(table)){for(let i=0;i<r
 function publicText(p){return [p.title,p.location,PROPERTY_TYPES[p.propertyType],DEAL_TYPES[p.dealType],p.price,listingFeature(p.listingFeature),p.description,...pairs(p.propertyTable).flat()].filter(v=>String(v??"").trim()).join(" ").replace(/\s+/g," ").trim()}
 function desc(p){const text=publicText(p);return (text||"현진부동산 매물 상세정보입니다.").slice(0,300)}
 function seoDescription(id,p){
- if(id!==PILOT_ID) return desc(p);
- const parts=[p.location, PROPERTY_TYPES[p.propertyType], DEAL_TYPES[p.dealType], p.price, listingFeature(p.listingFeature)];
- // The pilot takes the first complete public summary line, not invented keywords.
- const line=String(p.description||"").split(/\r?\n/).find(v=>/^\s*\u2462\s*/.test(v));
- const summary=line?.replace(/^\s*\u2462\s*[^:\n]*:\s*/, "") || "";
- if(summary && !/[0-9]\s*\uD638(?![\uC120\uC2E4\uB3D9])|[0-9]\s*\uD638\uC2E4|@|\uBE44\uBC00\s*\uBA54\uBAA8/u.test(summary.normalize("NFKC"))) parts.push(summary);
- return clean(parts.filter(Boolean).join(" ").replace(/\s+/g," ").trim()).slice(0,160) || desc({});
+ const compact=v=>String(v??"").replace(/\s+/g," ").trim();
+ const safe=v=>{const t=compact(v), n=t.normalize("NFKC");return t && clean(n)===n && !/[0-9]\s*\uD638(?![\uC120\uC2E4\uB3D9])|[0-9]\s*\uD638\uC2E4|@|\uBE44\uBC00\s*\uBA54\uBAA8/u.test(n)?t:""};
+ const parts=[];
+ function add(v){const t=safe(v);if(t && !parts.join(" ").includes(t)) parts.push(t);}
+ add(p.title); add(p.location); add(p.dealLabel||DEAL_TYPES[p.dealType]); add(p.price);
+ add(listingFeature(p.listingFeature));
+ const lines=String(p.description||"").split(/\r?\n/);
+ const marked=lines.find(v=>/^\s*\u2462\s*/.test(v));
+ for(const line of [...(marked?[marked.replace(/^\s*\u2462\s*[^:\n]*:\s*/,"")]:[]),...lines]){
+  if(/^(?:[\d\u2460-\u2473\W]*$|.*(?:\uACF5\uC778\uC911\uAC1C\uC0AC\uC0AC\uBB34\uC18C|\uAC10\uC0AC\uD569\uB2C8\uB2E4|\uB300\uD45C\uC790|\uC5F0\uB77D\uCC98))/u.test(line.trim()))continue;
+  add(line.replace(/^\s*[-•▪]+\s*/,""));
+  if(parts.join(" ").length>=155)break;
+ }
+ const out=Array.from(parts.join(" ")).slice(0,160).join("").trim();
+ return out||desc({});
 }
-function keywords(p){return [...new Set([p.location,PROPERTY_TYPES[p.propertyType],DEAL_TYPES[p.dealType],p.title,...pairs(p.propertyTable).flatMap(([k,v])=>[k,v])].filter(Boolean).map(v=>String(v).trim()).filter(Boolean))].join(", ").slice(0,1000)}
 function propertyTableHtml(p){const ps=pairs(p.propertyTable);if(!ps.length)return "";return ps.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}
 function jsonLd(id,p,canonical){const image=[p.representativePhotoUrl,...(Array.isArray(p.photoUrls)?p.photoUrls:[]),p.imageUrl].filter(Boolean);return JSON.stringify({"@context":"https://schema.org","@type":"RealEstateListing",name:p.title||"시흥 부동산 매물",description:seoDescription(id,p),url:canonical,image,offers:{"@type":"Offer",priceSpecification:{"@type":"PriceSpecification",description:p.price||"가격 문의"}},address:p.location||"시흥시",additionalProperty:pairs(p.propertyTable).map(([name,value])=>({"@type":"PropertyValue",name,value}))}).replace(/</g,"\\u003c")}
 
@@ -38,7 +44,7 @@ function html(id,p){
  p=withComputedPremium(p,id);
  const title=esc(p.title||"시흥 부동산 매물"), price=esc(p.price||"가격 문의"), location=esc(p.location||"시흥시"), description=esc(seoDescription(id,p));
  const canonical=`${SITE}/posts/${encodeURIComponent(id)}.html`;
- const kw=esc(keywords(p)), tableHtml=propertyTableHtml(p), hasTable=Boolean(tableHtml);
+ const tableHtml=propertyTableHtml(p), hasTable=Boolean(tableHtml);
  const typeName=esc(PROPERTY_TYPES[p.propertyType]||"매물"), dealName=esc(DEAL_TYPES[p.dealType]||"거래");
  const image=[p.representativePhotoUrl,...(Array.isArray(p.photoUrls)?p.photoUrls:[]),p.imageUrl].find(Boolean);
  return `<!doctype html>
@@ -49,7 +55,6 @@ function html(id,p){
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f7f8f4">
 <meta name="description" content="${description}">
-${id===PILOT_ID?"":`<meta name="keywords" content="${kw}">`}
 <title>${title} | 현진부동산</title>
 <meta property="og:title" content="${title} | 현진부동산">
 <meta property="og:description" content="${description}">

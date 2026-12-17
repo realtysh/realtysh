@@ -122,15 +122,14 @@ function setMeta(selector, value, attribute = "content") {
 }
 
 function updateSeo(post) {
+  if (isStaticSeoPage) return; // Keep canonical server-rendered metadata intact.
   const title = `${post.title || "시흥 부동산 매물"} | 현진부동산`;
   const text = seoText(post) || "현진부동산 매물 상세정보입니다.";
   const description = text.slice(0, 300);
-  const canonical = isStaticSeoPage ? `https://realtysh.com/posts/${encodeURIComponent(postId)}.html` : `https://realtysh.com/post.html?id=${encodeURIComponent(postId)}`;
-  const keywords = [...new Set([post.location, propertyTypes[post.propertyType], dealTypes[post.dealType], post.title, ...propertyPairs(post.propertyTable).flat()].filter(Boolean))].join(", ").slice(0, 1000);
+  const canonical = `https://realtysh.com/posts/${encodeURIComponent(postId)}.html`;
   const image = [post.representativePhotoUrl, ...(Array.isArray(post.photoUrls) ? post.photoUrls : []), post.imageUrl].map(safeImageUrl).find(Boolean);
   document.title = title;
   setMeta('meta[name="description"]', description);
-  setMeta('meta[name="keywords"]', keywords);
   setMeta('meta[property="og:title"]', title);
   setMeta('meta[property="og:description"]', description);
   setMeta('meta[property="og:type"]', "website");

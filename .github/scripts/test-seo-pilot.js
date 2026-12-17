@@ -14,7 +14,8 @@ try{
  assert.match(before[2],/Public full detail/);
  assert.match(before[2],/easy truck access/);
  assert.doesNotMatch(before[2],/PRIVATE_SENTINEL|01099999999|name="keywords"/);
- assert.match(before[3],/name="keywords"/);
+ assert.doesNotMatch(before[3],/name="keywords"/);
+ assert.match(before[3],/easy truck access/);
  assert.doesNotMatch(seoDescription(id,{...pilot,description:"\u2462 note: someone@example.com"}),/example.com/);
  const viewed={...pilot,views:100,_updateTime:"2026-12-17T00:00:00Z"};
  generate([other,viewed],root,new Date("2026-12-17"));
@@ -26,7 +27,7 @@ try{
  assert.throws(()=>generate([],root),/Invalid public listing snapshot/);
  assert.throws(()=>generate([{...pilot,id:"../invalid"}],root),/Invalid listing ID/);
  assert.match(html(id,{...pilot,listingFeature:""}),/id="post-detail-feature" hidden/);
- console.log("SEO pilot tests passed: stable canonical; full public content; no private fields; no churn on view-only changes.");
+ console.log("SEO rollout tests passed: stable canonical; full public content; no private fields; no churn on view-only changes.");
 }finally{
  // Do not delete the test fixture directory outside the workspace on Windows.
 }
