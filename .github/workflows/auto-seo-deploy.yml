@@ -1,13 +1,16 @@
 name: Auto SEO and Firebase Deploy
 
 on:
-  schedule:
-    # GitHub Actions cron uses UTC. Every 15 minutes. Automation verified 2026-10-22.
-    - cron: '*/15 * * * *'
   workflow_dispatch:
+    inputs:
+      refresh_seo:
+        description: Refresh public listing SEO only when deliberately requested
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [ main ]
-    # 홈페이지 핵심 파일이 main에 반영되면 즉시 SEO 재생성 + Firebase 재배포.
+    # 홈페이지 파일 변경은 기존 검색 파일을 재사용하여 Firebase Hosting에 배포.
     # main을 홈페이지의 기준본(source of truth)으로 유지해야 예약 실행이 구버전을 덮어쓰지 않습니다.
     paths:
       - 'index.html'
@@ -54,9 +57,11 @@ jobs:
           node-version: '22'
 
       - name: Generate SEO pages, sitemap and RSS from Firestore
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_seo == true
         run: node generate-seo.js
 
       - name: Save generated SEO files back to repository
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_seo == true
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
