@@ -27,6 +27,8 @@ const rootFiles = [
   "listing-premium.js",
   "visit-analytics.js",
   "market-map.js",
+  "apartments.html",
+  "complexes-v1.json",
   "channel-chat.js",
   "robots.txt",
   "sitemap.xml",
