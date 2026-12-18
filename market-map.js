@@ -267,7 +267,7 @@
       });
     }
     guide.querySelector('[role="status"]').hidden=true;
-    frame.src="apartments.html?v=2"+(o?"&apt="+encodeURIComponent(catalogKey(o))+(trades?"&trades=1":""):"");
+    frame.src="apartments.html?v=21"+(o?"&apt="+encodeURIComponent(catalogKey(o))+(trades?"&trades=1":""):"");
     guide.showModal();guide.style.display="flex";guide.style.flexDirection="column";
   }
 
@@ -306,7 +306,7 @@
       label.style.cssText="background:"+(hasCards?"#1459a6":"#f1f3f5")+";color:"+(hasCards?"white":"#35414c")+";border:1px solid "+(hasCards?"white":"#8995a0")+";padding:4px 7px;border-radius:8px;box-shadow:0 1px 4px #0003;font:bold 12px/1.35 sans-serif;cursor:pointer;width:135px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"+(hasCards?"transform:translateY(-47px)":"");
       label.setAttribute("aria-label",o.n+" 단지정보 · 검색 매물 "+count+"건");
       label.textContent=(hasCards?count+"건 · ":"")+o.n;
-      if(!o.v || o.v==="-"){const line=document.createElement("div");line.textContent="단지정보 보기";label.append(line)}
+      if(!o.v || o.v==="-"){const line=document.createElement("div");line.textContent=o.rights?"분양권 거래 보기":"단지정보 보기";label.append(line)}
       if(o.v&&o.v!=="-"){
         const sub=document.createElement("small");sub.style.cssText="display:block;font:12px/1.4 sans-serif;color:inherit";
         sub.textContent="실거래 "+o.v.replace("만원","만");label.append(sub);
