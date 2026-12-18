@@ -215,7 +215,7 @@
   const simple = text => placeKey(text).replace(/^시흥/, "");
   const addresses = o => [o.addr,o.parcel].filter(Boolean).map(a=>addressKey("시흥시 "+a));
   let directory, guide, frame, infoOn = true, selectionNumber = 0;
-  const catalog = () => directory ||= fetch("complexes-v1.json").then(r=>{
+  const catalog = () => directory ||= fetch("complexes-v2.json",{cache:"no-cache"}).then(r=>{
     if(!r.ok) throw Error("catalog");
     return r.json();
   }).catch(err=>{directory=null;throw err});
@@ -267,7 +267,7 @@
       });
     }
     guide.querySelector('[role="status"]').hidden=true;
-    frame.src="apartments.html"+(o?"?apt="+encodeURIComponent(catalogKey(o))+(trades?"&trades=1":""):"");
+    frame.src="apartments.html?v=2"+(o?"&apt="+encodeURIComponent(catalogKey(o))+(trades?"&trades=1":""):"");
     guide.showModal();guide.style.display="flex";guide.style.flexDirection="column";
   }
 
@@ -332,7 +332,7 @@
     for(let i=0;i<rows.length&&token===layerToken;i+=3){
       await Promise.all(rows.slice(i,i+3).map(async o=>{
         const address="경기도 시흥시 "+o.addr.replace(/ 일원$/,"");
-        if(!districtPoints.has(address))districtPoints.set(address,locate(address));
+        if(!districtPoints.has(address))districtPoints.set(address,locate(address).then(hit=>{if(hit===undefined)districtPoints.delete(address);return hit}));
         const hit=await districtPoints.get(address);
         if(token===layerToken && hit?.region==="시흥시 "+area && addresses(o).some(a=>hit.confirmed.has(a)))add(o,hit.position,false);
       }));

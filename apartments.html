@@ -2,11 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#172f37;background:#f4f7f7;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}main,header{max-width:1150px;margin:auto;padding:0 22px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:9px}header{height:88px}strong{font:bold 24px serif;letter-spacing:-1px}strong:before{content:"";display:inline-block;width:8px;height:8px;background:#c33;border-radius:50%;vertical-align:top;margin-right:4px}small{display:block;font:10px Arial;letter-spacing:2px;margin-left:13px}a,button,select,input{font:inherit;color:inherit;border:none;text-decoration:none;background:white;border-radius:10px;padding:10px 14px;cursor:pointer}a{display:inline-block;font-weight:650;font-size:14px}button,select{font-size:15px;border:1px solid #dbe4e5}.on,button:hover{background:#08655e;color:white;border-color:#08655e}p{margin:8px 0}h1,h2,h3{letter-spacing:-.045em;margin:0;line-height:1.35}h1{font-size:34px}h3{font-size:18px;margin:22px 0 10px}.hero{background:linear-gradient(110deg,#103841,#08665f);color:white;padding:28px 34px;border-radius:18px}.hero p{color:#d6eeeb;font-size:15px}.hero input{width:100%;margin-top:12px;padding:14px 18px;color:#123;cursor:text}nav{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0}section{display:grid;grid-template-columns:36% 1fr;gap:18px;align-items:start}article,aside{background:white;border-radius:16px;border:1px solid #dce6e5;min-width:0}article{padding:24px}aside{padding:14px}#list{max-height:760px;overflow:auto;margin-top:12px}#list button{display:block;border-radius:0;width:100%;text-align:left;border:0;border-top:1px solid #e4ecea;background:white;color:inherit;padding:15px 10px}#list button.active,#list button:hover{background:#e6f5f1;border-left:4px solid #08766a}b{font-size:17px}.muted,footer{color:#526b72;font-size:14px}.tag{font-size:14px;color:#067169;font-weight:700;margin-bottom:4px}.price{font-weight:750;font-size:26px;color:#075e57;letter-spacing:-1px}.box{background:#f1f7f6;padding:16px;border-radius:12px;margin:16px 0}.yellow{background:#ffdf26;color:#302712}table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}td,th{border-bottom:1px solid #e2ebeb;padding:10px 3px}td:last-child,th:last-child{text-align:right}th{color:#51676b}#tr{max-height:320px;overflow:auto}#tr th{position:sticky;top:0;background:white}.bar{background:#daeeea;flex:1;border-radius:4px;height:11px}.bar div{height:100%;border-radius:4px;background:#108477}.bars{display:flex;align-items:center;font-size:14px;gap:10px;margin:10px 0}.bars span{width:154px;text-align:right}.links{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}.links a{padding:7px 0;margin-right:10px;text-decoration:underline;color:#07655d}footer{padding:20px 0 45px}select{padding:8px}.back{display:none}summary{cursor:pointer;font-weight:bold}#compare{margin:12px 0;overflow:auto;background:white;border-radius:12px}#compare table{min-width:520px}#compare td{padding:10px}.pick{background:#eef6f5;padding:7px 10px}#mode{margin-bottom:8px}#mode select{max-width:52%}
 @media(max-width:760px){main,header{padding:0 13px}header{height:72px}.hero{padding:20px}h1{font-size:26px}section{display:block}article{display:none;padding:15px}.detail article,.back{display:block}.detail aside,.detail .hero,.detail nav{display:none}#list{max-height:none}nav{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0}nav button{padding:9px 2px}.back{margin-bottom:16px}.price{font-size:22px}td,th{font-size:13px}.bars span{width:135px}strong{font-size:21px}}
-</style>
+.facts{display:flex;gap:6px;flex-wrap:wrap}.facts span{background:#f0f4f6;font-size:14px;padding:4px 8px;border-radius:6px}.plan{color:#075d58;border:1px solid #08655e;margin-top:12px}.review{margin:16px 0;padding:14px 16px;background:#f4f8fa;border-left:3px solid #228379}.review p{font-size:15px}.review b{display:block;color:#08655e}.review b:not(:first-child){margin-top:16px;color:#885219}article{overflow-wrap:anywhere}#list button{overflow-wrap:anywhere}article h2{overflow-wrap:anywhere}.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.quick button{font-size:14px;padding:8px}article{scroll-margin-top:10px}</style>
 <header><div><strong>현진부동산</strong><small>HYUNJIN REAL ESTATE</small></div><a class="yellow" href="https://pf.kakao.com/_xbxdyan/chat" target="_blank" rel="noopener">카카오톡 상담</a></header>
-<main><div class="hero"><h1>우리동네 아파트 실거래가</h1><p>시흥시 8개 동 · 2026년 12월 자료</p><input id="q" placeholder="단지명, 동네 또는 도로명 검색" aria-label="단지 찾기" type="search"></div>
+<main><div class="hero"><h1>우리동네 아파트 실거래가</h1><p>시흥시 8개 동 · 단지별 자료 기준일 확인</p><input id="q" placeholder="단지명, 동네 또는 도로명 검색" aria-label="단지 찾기" type="search"></div>
 <nav></nav><div id="compare"></div><section><aside><div class="row"><b id="count"></b><select aria-label="정렬" id="sort"><option>상세 자료순</option><option>가나다순</option><option>매매 거래량순</option><option>준공 최신순</option></select></div><div id="list"></div></aside><article></article></section>
-<footer>정직으로 섬기고, 신뢰로 이어갑니다.<br>현진공인중개사사무소 · 단지정보 v1 · 자료 확인 2026.12.18<br>국토교통부 신고자료를 재집계한 실거래모아와 공동주택 기본정보를 정리한 똑똑정보찾기 등을 참고했습니다. 자료별 집계일이 다르며 신고 지연과 해제·정정이 반영되지 않을 수 있습니다. 거래명과 블록을 구분한 목록으로 전체 단지 수와 다를 수 있습니다. 표시 가격은 개별 거래 사례이며 현재 매물의 호가가 아닙니다.</footer></main>
+<footer>정직으로 섬기고, 신뢰로 이어갑니다.<br>현진공인중개사사무소 · 단지정보 v2 · 기초자료 확인 2026.12.18<br>단지별 참고사항은 공개자료 기준으로 정리했으며 현장 확인이 필요합니다. 국토교통부 신고자료를 재집계한 실거래모아와 공동주택 기본정보를 정리한 똑똑정보찾기 등을 참고했습니다. 자료별 집계일이 다르며 신고 지연과 해제·정정이 반영되지 않을 수 있습니다. 거래명과 블록을 구분한 목록으로 전체 단지 수와 다를 수 있습니다. 표시 가격은 개별 거래 사례이며 현재 매물의 호가가 아닙니다.</footer></main>
 <script>
 const $=s=>document.querySelector(s),D=['신천동','은행동','대야동','미산동','포동','방산동','매화동','계수동'],link=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener">'+t+' ↗</a>',official=link('https://rt.molit.go.kr/','국토부 실거래가'),norm=s=>s.toLowerCase().replace(/아파트|시흥시|\s/g,'').replace(/블럭|블록/g,'bl')
 const framed=window.parent!==window
@@ -18,18 +18,68 @@ let key=norm($('#q').value),a=db.filter(o=>(index<0||o.i===index)&&norm(D[o.i]+o
 a.sort([ (x,y)=>rank(y)-rank(x),(x,y)=>x.n.localeCompare(y.n,'ko'),(x,y)=>(+y.a||0)-(+x.a||0),(x,y)=>+year(y)-year(x)][$('#sort').selectedIndex])
 $('nav').innerHTML=['전체',...D].map((d,i)=>'<button class="'+(index==i-1?'on':'')+'" onclick="region('+(i-1)+')">'+d+'</button>').join('')
 $('#count').textContent='검색 결과 '+a.length+'건'
-$('#list').innerHTML=a.map(o=>'<button id="b'+o.id+'" onclick="selectApt('+o.id+',true)"><b>'+o.n+'</b><div class="muted">'+D[o.i]+' · '+(year(o)?year(o)+'년':'입주 예정')+(o.annual?' · 거래 분석':'')+'</div><div>'+ (o.v&&o.v!='-'?'매매 '+o.v:o.hh?o.hh+'세대':'매매 확인 필요')+'</div></button>').join('')||'<p>' +([5,7].includes(index)?D[index]+'은 현재 자료에서 아파트 단지명을 확인하지 못했습니다. 주택·토지 거래는 국토부에서 지역과 유형을 선택해 주세요.':'다른 단지명이나 동네로 검색해 보세요.')+'</p>'+official+'<button onclick="region(-1)">전체 보기</button>'
-$('#list').scrollTop=0;if(a.length)selectApt(a[0].id);else $('article').innerHTML='<h2>지역별 거래 확인</h2><p>시흥시 내 다른 동도 함께 살펴보세요.</p>'+official
+$('#list').innerHTML=a.map(o=>'<button id="b'+o.id+'" onclick="selectApt('+o.id+',true)"><b>'+o.n+'</b><div class="muted">'+D[o.i]+' · '+(year(o)?year(o)+'년':'입주 예정')+(o.u?.includes('infomoa')?' · 거래 분석':'')+'</div><div>'+ (o.v&&o.v!='-'?'매매 '+o.v:o.hh?o.hh+'세대':'매매 확인 필요')+'</div></button>').join('')||'<p>' +([5,7].includes(index)?D[index]+'은 현재 자료에서 아파트 단지명을 확인하지 못했습니다. 주택·토지 거래는 국토부에서 지역과 유형을 선택해 주세요.':'다른 단지명이나 동네로 검색해 보세요.')+'</p>'+official+'<button onclick="region(-1)">전체 보기</button>'
+$('#list').scrollTop=0;if(a.length)selectApt(a[0].id);else cur=null;if(!a.length)$('article').innerHTML='<h2>지역별 거래 확인</h2><p>시흥시 내 다른 동도 함께 살펴보세요.</p>'+official
 }
 function region(i){index=i;$('#q').value='';render()}
 function returnList(){document.body.classList.remove('detail');window.scrollTo(0,savedY)}
-function selectApt(id,click){
-cur=db[id];let o=cur,s=o.tr.find(z=>z[3]=='매매'&&o.v?.includes(z[4])&&o.v.endsWith(z[0].slice(2,7)+')'))
+const histories=new Map()
+function enrich(o,click){
+ const part=o.id%10
+ if(!histories.has(part))histories.set(part,fetch('apt-history-'+part+'.json',{cache:'no-cache'}).then(r=>{
+ if(!r.ok)throw Error('missing')
+ return r.json()
+ }).catch(e=>{histories.delete(part);throw e}))
+ return histories.get(part).then(rows=>{
+ const group=rows[o.id]
+ if(!group || !Array.isArray(group.tr))throw Error('invalid')
+ Object.assign(o,group);if(o.annual&&!o.annual.some(z=>+z[2]||+z[4]))delete o.annual
+ if(cur===o)return selectApt(o.id,click)
+ })
+}
+function insights(o){
+ const out=[],cautions=[],num=s=>Number(String(s||'').replaceAll(',',''))
+ const parking=num(o.pk),homes=num(o.hh),ratio=homes&&parking/homes
+ const closest=pattern=>(o.near||[]).filter(n=>pattern.test(n)).map(n=>[n,num(n.match(/([\d,]+)m$/)?.[1])]).sort((a,b)=>a[1]-b[1])[0]
+ const station=closest(/역 /),school=closest(/초등학교 /)
+ if(station&&station[1]<=800)out.push(station[0]+' 이내의 직선거리입니다. 출퇴근 시간에 역 출입구까지 걸어 보세요.')
+ if(school&&school[1]<=500)out.push(school[0]+' 거리입니다. 통학구역과 횡단보도 위치를 함께 확인하세요.')
+ if(Number(o.a)>=12)out.push('최근 1년 매매 '+o.a+'건으로 같은 면적의 거래를 골라 비교하기 좋습니다.')
+ if(Number(o.b)>=20)out.push('최근 1년 전월세 '+o.b+'건이 신고됐습니다. 같은 면적의 보증금과 월세 조합을 비교해 보세요.')
+ if(o.a!==undefined&&+o.a<5)cautions.push('최근 1년 매매가 '+o.a+'건이라 한 건의 가격으로 단지 전체 시세를 판단하기 어렵습니다.')
+ if(ratio && ratio<1)cautions.push('등록 주차면이 세대수보다 적습니다. 늦은 저녁 주차 여건과 두 번째 차량 등록 조건을 확인하세요.')
+ if(o.y&&+o.y<=1996)cautions.push(o.y+'년 준공 단지입니다. 배관 교체, 창호와 누수 보수 이력을 확인하세요.')
+ if(o.note&&o.n.includes('롯데캐슬')){out.push('84A·B·C형의 방 배치와 수납공간을 평면도에서 비교할 수 있습니다.');cautions.push('분양가에 유상 옵션과 프리미엄을 더한 총액, 중도금 승계 조건을 비교하세요.')}
+ if(o.liftNote)out.push('동에 따라 승강기 대수가 다릅니다. '+o.liftNote+'입니다.')
+ if(!out.length&&o.tr.length)out.push('거래 사례에서 '+o.tr[0][1]+' 등 실제 신고된 전용면적을 선택해 가격을 비교할 수 있습니다.')
+ if(!out.length&&homes)out.push('총 '+o.hh+'세대 규모입니다. 희망 동의 출입구와 주차 동선을 함께 살펴보세요.')
+ if(!cautions.length)cautions.push(station?'역까지의 거리는 직선 기준입니다. 실제 보행 동선과 도로 소음을 현장에서 확인하세요.':'동별 일조량과 도로 소음, 실제 입주 가능일은 따로 확인하세요.')
+ const notes=(t,list)=>'<b>'+t+'</b>'+list.slice(0,2).map(v=>'<p>'+v+'</p>').join('')
+ const stats=[o.blocks?o.blocks+'개 동':'',o.high?'최고 '+o.high+'층':'',o.heat,o.lift?'승강기 '+o.lift+'대':''].filter(Boolean)
+ let parkingText=parking?'주차 '+o.pk+'대'+(ratio&&!o.pkRef?.includes('전체')?' · 세대당 '+ratio.toFixed(2)+'대':''):'주차대수 미확인'
+ return '<div class="facts">'+stats.map(t=>'<span>'+t+'</span>').join('')+'</div>'+
+ (o.plan?'<a class="plan" href="'+o.plan+'" target="_blank" rel="noopener">타입별 평면도 보기 ↗</a><p class="muted">'+(o.kb?'KB부동산의 면적별 정보에서 제공하는 타입만 확인할 수 있습니다.':'해당 단지 외부 안내 페이지에서 확인하세요.')+'</p>':'')+
+ '<div class="review">'+notes('눈여겨볼 점',out)+notes('방문 전 확인할 점',cautions)+'</div>'+
+ '<h3>주차와 관리비</h3><p>'+parkingText+'</p><p class="muted">'+(o.pkRef|| (parking?'공동주택 공개자료 기준':'') )+(o.altPk?' · 건축물대장 집계 '+o.altPk+'대와 차이가 있어 주거용 배정 대수 확인 필요':'')+(o.parkingNote||'')+'</p>'+
+ (o.avg?'<p>'+o.avg[0]+' 세대당 월평균 약 <b>'+o.avg[1]+'</b></p>':'')+
+ (o.fee?'<p>전용 '+o.fee[0]+'㎡ 추정액 · '+o.fee[1]+' / '+o.fee[2]+'</p>':'')+
+ '<p class="muted">'+(o.avg||o.fee?'단지 평균을 바탕으로 한 참고액입니다. 실제 고지액은 계절과 사용량에 따라 다릅니다.':'확인된 관리비 자료가 없습니다. 관리사무소에 최근 고지액을 문의해 주세요.')+'</p>'+
+ '<div class="links">'+(o.avg?link(o.avg[2],'월평균 출처'):'')+(o.kb?link(o.kb,'KB 단지정보'):'')+(o.live?link('https://rt.molit.go.kr/','국토부 갱신 자료'):'')+'</div>'
+}
+async function selectApt(id,click){
+cur=db[id];let o=cur
+ if(!o.tr){
+  $('article').innerHTML='<p>단지 자료를 불러오는 중입니다.</p>'
+  try{await enrich(o,click)}catch(e){if(cur===o)$('article').innerHTML='<button onclick="selectApt('+id+',true)">단지정보 다시 열기</button>'}
+  return
+ }
+ let s=o.tr.find(z=>z[3]=='매매'&&o.v?.includes(z[4])&&o.v.endsWith(z[0].slice(2,7)+')'))
 $('#list .active')?.classList.remove('active');$('#b'+id).classList.add('active')
-$('article').innerHTML='<button class="back" onclick="returnList()">← 목록으로</button><div class="row"><div class="tag">시흥시 · '+D[o.i]+'</div><button class="pick" id="pick" onclick="pick()">비교 담기</button></div><h2>'+o.n+'</h2><p class="muted">'+[o.addr,o.date?o.date+' 사용승인':o.y?o.y+'년 준공':'',o.hh?o.hh+'세대':'',o.pk?'주차 '+o.pk+'대':''].filter(Boolean).join(' · ')+'</p>'+(o.note?'<p class="box">'+o.note+'</p>':'')+(o.v?'<div class="box"><div class="muted">매매 신고 사례 '+(s?s.slice(0,3).join(' · '):o.v.includes('(')?'20'+o.v.slice(-6,-1)+' · 면적·층 미확인':'')+'</div><div class="price">'+price(o)+'</div>최근 1년 매매 '+o.a+'건 · 전월세 '+o.b+'건</div>':'')+
-(o.annual?'<h3>전용 '+o.size+' 연도별 중앙값</h3><select aria-label="그래프 거래 유형" onchange="bars(+this.value)"><option value="1">매매</option><option value="3">전세</option></select><div id="bars"></div><p class="muted">대표 면적 기준 · 2026년은 집계 시점까지의 자료입니다.</p>':'')+
+$('article').innerHTML='<button class="back" onclick="returnList()">← 목록으로</button><div class="row"><div class="tag">시흥시 · '+D[o.i]+'</div><button class="pick" id="pick" onclick="pick()">비교 담기</button></div><h2>'+o.n+'</h2><p class="muted">'+[o.addr,o.date?o.date+(o.liftNote?' 준공인가':' 사용승인'):o.y?o.y+'년 준공':'',o.hh?o.hh+'세대':'',o.parcel&&o.parcel!==o.addr?o.parcel:''].filter(Boolean).join(' · ')+'</p>'+(o.note?'<p class="box">'+o.note+'</p>':'')+(o.v?'<div class="box"><div class="muted">매매 신고 사례 '+(s?s.slice(0,3).join(' · '):o.v.includes('(')?'20'+o.v.slice(-6,-1)+' · 면적·층 미확인':'')+'</div><div class="price">'+price(o)+'</div>최근 1년 매매 '+o.a+'건 · 전월세 '+o.b+'건'+(o.asof?'<div class="muted">'+o.asof+' 기준 · '+(o.live?'국토부 갱신':'실거래모아 집계')+'</div>':'')+'</div>':'')+
+'<div class="quick"><button onclick="document.getElementById(&quot;housing&quot;).scrollIntoView()">주차·관리비'+(o.plan?'·평면도':'')+'</button>'+(o.tr.length?'<button onclick="document.getElementById(&quot;mode&quot;).scrollIntoView()">거래 사례</button>':'')+'</div>'+
+ (o.annual?'<h3>전용 '+o.size+' 연도별 중앙값</h3><select aria-label="그래프 거래 유형" onchange="bars(+this.value)"><option value="1">매매</option><option value="3">전세</option></select><div id="bars"></div><p class="muted">대표 면적 기준 · 2026년 12월 자료로 작성한 연도별 통계입니다.</p>':'')+
 (o.tr.length?'<h3>거래 사례</h3><div class="row" id="mode"><select aria-label="거래 유형" id="kind" onchange="deals()">'+['전체 거래',...new Set(o.tr.map(z=>z[3]))].map(k=>'<option>'+k+'</option>').join('')+'</select><select aria-label="전용면적" id="size" onchange="deals()"><option>전체 면적</option>'+[...new Set(o.tr.map(z=>z[1]))].sort((a,b)=>parseFloat(a)-parseFloat(b)).map(k=>'<option>'+k+'</option>').join('')+'</select></div><div id="tr"></div><p class="muted">수록된 사례만 표시합니다. 월세는 보증금 / 월 임대료 순입니다.</p>':'')+
-(o.near?.length?'<h3>주변 학교와 역</h3>'+o.near.join(' · ')+'<p class="muted">직선거리로 실제 도보 거리 및 학교 배정과 다를 수 있습니다.</p>':'')+
+'<div id="housing">'+insights(o)+'</div>'+(o.near?.length?'<h3>주변 학교와 역</h3>'+o.near.join(' · ')+'<p class="muted">직선거리로 실제 도보 거리 및 학교 배정과 다를 수 있습니다.</p>':'')+
 '<div class="links">'+(o.u?link(o.u,o.note?'시흥시 공고':'거래 출처'):'')+(o.src?link(o.src,'단지 출처'):'')+official+link('https://map.naver.com/p/search/'+encodeURIComponent('시흥시 '+D[o.i]+' '+(o.addr||o.n)),'지도 보기')+link('https://www.k-apt.go.kr/','관리비 조회')+'</div><div class="links">'+link('https://realtysh.com/','현진부동산 홈페이지')+'</div>'
 if(framed){
  const go=document.createElement('button')
@@ -37,7 +87,7 @@ if(framed){
  go.onclick=()=>parent.postMessage({type:'hyunjin-listings',apt:D[o.i]+'|'+o.n},location.origin)
  $('article h2').after(go)
 }
-if(o.annual)bars(1);if(o.tr.length)deals();compare()
+if(o.annual){const key=o.annual.some(z=>+z[2]>0)?1:3;$('[aria-label="그래프 거래 유형"]').value=key;bars(key)}if(o.tr.length)deals();compare()
 if(click&&matchMedia('(max-width:760px)').matches){savedY=scrollY;document.body.classList.add('detail');window.scrollTo(0,0)}else if(click) $('article').scrollIntoView({block:'start'})
 }
 function deals(){let k=$('#kind'),m=$('#size'),r=cur.tr.filter(z=>(!k.selectedIndex||k.value==z[3])&&(!m.selectedIndex||m.value==z[1]));$('#tr').innerHTML=r.length?'<table><tr><th>계약일</th><th>전용 / 층</th><th>거래금액</th></tr>'+r.map(z=>'<tr><td>'+z[0].slice(2)+'<br>'+z[3]+'</td><td>'+z[1]+'<br>'+z[2]+'</td><td>'+z[4]+'</td></tr>').join('')+'</table>':'해당 조건의 수록 사례가 없습니다.';$('#tr').scrollTop=0}
@@ -45,7 +95,7 @@ function bars(k){let a=cur.annual,v=a.map(z=>{let p=z[k].replaceAll(',','').spli
 function pick(){if(chosen.includes(cur))chosen=chosen.filter(o=>o!=cur);else if(chosen.length<3)chosen.push(cur);else return alert('최대 3곳까지 비교할 수 있습니다. 기존 선택을 해제해 주세요.');compare()}
 function compare(){if($('#pick'))$('#pick').textContent=chosen.includes(cur)?'비교 해제':'+ 비교 담기';$('#compare').innerHTML=chosen.length?'<table><tr><th>단지</th><th>준공</th><th>세대</th><th>1년 매매</th><th>매매 사례</th><th></th></tr>'+chosen.map((o,i)=>'<tr><td>'+o.n+'</td><td>'+(year(o)||'—')+'</td><td>'+(o.hh||'—')+'</td><td>'+(o.a||'—')+'</td><td>'+(o.v||'—')+'</td><td><button onclick="chosen.splice('+i+',1);compare()">해제</button></td></tr>').join('')+'</table><p class="muted">　면적·층·거래 시점이 다른 개별 사례입니다.</p>':''}
 $('#q').oninput=()=>{index=-1;render()};$('#sort').onchange=render
-fetch('complexes-v1.json').then(r=>r.json()).then(a=>{db=a;db.forEach((o,i)=>o.id=i);render()
+fetch('complexes-v2.json',{cache:'no-cache'}).then(r=>r.json()).then(async a=>{db=a;db.forEach((o,i)=>o.id=i);render()
  const param=new URLSearchParams(location.search),target=db.find(o=>D[o.i]+'|'+o.n===param.get('apt'))
- if(target){region(target.i);selectApt(target.id,true);if(param.has('trades'))$('#mode')?.scrollIntoView({block:'start'})}}).catch(()=>$('#list').textContent='자료를 불러오지 못했습니다. 새로고침해 주세요.')
+ if(target){region(target.i);await selectApt(target.id,true);if(param.has('trades'))$('#mode')?.scrollIntoView({block:'start'})}}).catch(()=>$('#list').textContent='자료를 불러오지 못했습니다. 새로고침해 주세요.')
 </script></html>

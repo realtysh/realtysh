@@ -29,6 +29,8 @@ const rootFiles = [
   "market-map.js",
   "apartments.html",
   "complexes-v1.json",
+  "complexes-v2.json",
+  ...Array.from({length:10},(_,i)=>"apt-history-"+i+".json"),
   "channel-chat.js",
   "robots.txt",
   "sitemap.xml",
