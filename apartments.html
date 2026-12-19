@@ -2,7 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#172f37;background:#f4f7f7;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}main,header{max-width:1150px;margin:auto;padding:0 22px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:9px}header{height:88px}strong{font:bold 24px serif;letter-spacing:-1px}strong:before{content:"";display:inline-block;width:8px;height:8px;background:#c33;border-radius:50%;vertical-align:top;margin-right:4px}small{display:block;font:10px Arial;letter-spacing:2px;margin-left:13px}a,button,select,input{font:inherit;color:inherit;border:none;text-decoration:none;background:white;border-radius:10px;padding:10px 14px;cursor:pointer}a{display:inline-block;font-weight:650;font-size:14px}button,select{font-size:15px;border:1px solid #dbe4e5}.on,button:hover{background:#08655e;color:white;border-color:#08655e}p{margin:8px 0}h1,h2,h3{letter-spacing:-.045em;margin:0;line-height:1.35}h1{font-size:34px}h3{font-size:18px;margin:22px 0 10px}.hero{background:linear-gradient(110deg,#103841,#08665f);color:white;padding:28px 34px;border-radius:18px}.hero p{color:#d6eeeb;font-size:15px}.hero input{width:100%;margin-top:12px;padding:14px 18px;color:#123;cursor:text}nav{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0}section{display:grid;grid-template-columns:36% 1fr;gap:18px;align-items:start}article,aside{background:white;border-radius:16px;border:1px solid #dce6e5;min-width:0}article{padding:24px}aside{padding:14px}#list{max-height:760px;overflow:auto;margin-top:12px}#list button{display:block;border-radius:0;width:100%;text-align:left;border:0;border-top:1px solid #e4ecea;background:white;color:inherit;padding:15px 10px}#list button.active,#list button:hover{background:#e6f5f1;border-left:4px solid #08766a}b{font-size:17px}.muted,footer{color:#526b72;font-size:14px}.tag{font-size:14px;color:#067169;font-weight:700;margin-bottom:4px}.price{font-weight:750;font-size:26px;color:#075e57;letter-spacing:-1px}.box{background:#f1f7f6;padding:16px;border-radius:12px;margin:16px 0}.yellow{background:#ffdf26;color:#302712}table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}td,th{border-bottom:1px solid #e2ebeb;padding:10px 3px}td:last-child,th:last-child{text-align:right}th{color:#51676b}#tr{max-height:320px;overflow:auto}#tr th{position:sticky;top:0;background:white}.bar{background:#daeeea;flex:1;border-radius:4px;height:11px}.bar div{height:100%;border-radius:4px;background:#108477}.bars{display:flex;align-items:center;font-size:14px;gap:10px;margin:10px 0}.bars span{width:154px;text-align:right}.links{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}.links a{padding:7px 0;margin-right:10px;text-decoration:underline;color:#07655d}footer{padding:20px 0 45px}select{padding:8px}.back{display:none}summary{cursor:pointer;font-weight:bold}#compare{margin:12px 0;overflow:auto;background:white;border-radius:12px}#compare table{min-width:520px}#compare td{padding:10px}.pick{background:#eef6f5;padding:7px 10px}#mode{margin-bottom:8px}#mode select{max-width:52%}
 @media(max-width:760px){main,header{padding:0 13px}header{height:72px}.hero{padding:20px}h1{font-size:26px}section{display:block}article{display:none;padding:15px}.detail article,.back{display:block}.detail aside,.detail .hero,.detail nav{display:none}#list{max-height:none}nav{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0}nav button{padding:9px 2px}.back{margin-bottom:16px}.price{font-size:22px}td,th{font-size:13px}.bars span{width:135px}strong{font-size:21px}}
-.facts{display:flex;gap:6px;flex-wrap:wrap}.facts span{background:#f0f4f6;font-size:14px;padding:4px 8px;border-radius:6px}.plan{color:#075d58;border:1px solid #08655e;margin-top:12px}.review{margin:16px 0;padding:14px 16px;background:#f4f8fa;border-left:3px solid #228379}.review p{font-size:15px}.review b{display:block;color:#08655e}.review b:not(:first-child){margin-top:16px;color:#885219}article{overflow-wrap:anywhere}#list button{overflow-wrap:anywhere}article h2{overflow-wrap:anywhere}.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.quick button{font-size:14px;padding:8px}article{scroll-margin-top:10px}</style>
+.facts{display:flex;gap:6px;flex-wrap:wrap}.facts span{background:#f0f4f6;font-size:14px;padding:4px 8px;border-radius:6px}.plan{color:#075d58;border:1px solid #08655e;margin-top:12px}.review{margin:16px 0;padding:14px 16px;background:#f4f8fa;border-left:3px solid #228379}.review p{font-size:15px}.review b{display:block;color:#08655e}.review b:not(:first-child){margin-top:16px;color:#885219}article{overflow-wrap:anywhere}#list button{overflow-wrap:anywhere}article h2{overflow-wrap:anywhere}.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.quick button{font-size:14px;padding:8px}article{scroll-margin-top:10px}.blocks{display:grid;grid-template-columns:1fr 1fr 2fr;gap:5px;margin:12px 0}
+.blocks button{padding:9px 1px;min-height:44px;font-weight:650}
+.blocks button:not(.on){background:#edf7f5;color:#075c53}
+#both b{color:#08655e}
+</style>
 <header><div><strong>현진부동산</strong><small>HYUNJIN REAL ESTATE</small></div><a class="yellow" href="https://pf.kakao.com/_xbxdyan/chat" target="_blank" rel="noopener">카카오톡 상담</a></header>
 <main><div class="hero"><h1>우리동네 아파트 실거래가</h1><p>시흥시 8개 동 · 단지별 자료 기준일 확인</p><input id="q" placeholder="단지명, 동네 또는 도로명 검색" aria-label="단지 찾기" type="search"></div>
 <nav></nav><div id="compare"></div><section><aside><div class="row"><b id="count"></b><select aria-label="정렬" id="sort"><option>상세 자료순</option><option>가나다순</option><option>매매 거래량순</option><option>준공 최신순</option></select></div><div id="list"></div></aside><article></article></section>
@@ -76,7 +80,7 @@ cur=db[id];let o=cur
   return
  }
  let s=o.tr.find(z=>z[3]=='매매'&&o.v?.includes(z[4])&&o.v.endsWith(z[0].slice(2,7)+')'))
-$('#list .active')?.classList.remove('active');$('#b'+id).classList.add('active')
+$('#list .active')?.classList.remove('active');$('#b'+id)?.classList.add('active')
 $('article').innerHTML='<button class="back" onclick="returnList()">← 목록으로</button><div class="row"><div class="tag">시흥시 · '+D[o.i]+'</div><button class="pick" id="pick" onclick="pick()">비교 담기</button></div><h2>'+o.n+'</h2><p class="muted">'+[o.addr,o.date?o.date+(o.liftNote?' 준공인가':' 사용승인'):o.y?o.y+'년 준공':'',o.hh?o.hh+'세대':'',o.parcel&&o.parcel!==o.addr?o.parcel:''].filter(Boolean).join(' · ')+'</p>'+(o.note?'<p class="box">'+o.note+'</p>':'')+(o.v?'<div class="box"><div class="muted">매매 신고 사례 '+(s?s.slice(0,3).join(' · '):o.v.includes('(')?'20'+o.v.slice(-6,-1)+' · 면적·층 미확인':'')+'</div><div class="price">'+price(o)+'</div>최근 1년 매매 '+o.a+'건 · 전월세 '+o.b+'건'+(o.asof?'<div class="muted">'+o.asof+' 기준 · '+(o.live?'국토부 갱신':'실거래모아 집계')+'</div>':'')+'</div>':'')+
 '<div class="quick"><button onclick="document.getElementById(&quot;housing&quot;).scrollIntoView()">주차·관리비'+(o.plan?'·평면도':'')+'</button>'+(o.tr.length?'<button onclick="document.getElementById(&quot;mode&quot;).scrollIntoView()">거래 사례</button>':'')+'</div>'+
  (o.annual?'<h3>전용 '+o.size+' 연도별 중앙값</h3><select aria-label="그래프 거래 유형" onchange="bars(+this.value)"><option value="1">매매</option><option value="3">전세</option></select><div id="bars"></div><p class="muted">대표 면적 기준 · '+(o.chartDate?o.chartDate+' 갱신':'2026년 12월 기준')+' · 연도별 통계입니다.</p>':'')+
@@ -100,19 +104,46 @@ if(prices && o.tr.length){
  $('article h2').after(box)
 }
 if(prices && !o.tr.length)$('article h2').insertAdjacentHTML('afterend','<p>수록된 거래가 없습니다.</p>')
-if(lotte){
- const switcher=document.createElement('div')
- switcher.className='quick'
- db.filter(x=>x.n.includes('롯데캐슬 시그니처')).forEach(x=>{
- const b=document.createElement('button');b.textContent=x.n.includes('1BL')?'1블록':'2블록'
- b.setAttribute('aria-pressed',String(x===o));if(x===o)b.className='on'
- b.onclick=()=>{ $('#q').value='롯데캐슬 시그니처';index=-1;render();selectApt(x.id,true) }
- switcher.append(b)
- })
- $('article h2').before(switcher)
-}
+const pair=db.filter(x=>/^시흥 롯데캐슬 시그니처 [12]BL$/.test(x.n)).sort((a,b)=>a.n.localeCompare(b.n))
+if(pair.length===2&&pair.includes(o))blockTabs(pair,o)
 if(o.annual){const key=o.annual.some(z=>+z[2]>0)?1:3;$('[aria-label="그래프 거래 유형"]').value=key;bars(key)}if(o.tr.length)deals();compare()
-if(click&&matchMedia('(max-width:760px)').matches){savedY=scrollY;document.body.classList.add('detail');window.scrollTo(0,0)}else if(click) $('article').scrollIntoView({block:'start'})
+if(click&&matchMedia('(max-width:760px)').matches){if(!document.body.classList.contains('detail'))savedY=scrollY;document.body.classList.add('detail');window.scrollTo(0,0)}else if(click) $('article').scrollIntoView({block:'start'})
+}
+function blockTabs(pair,active){
+ const bar=document.createElement('div')
+ bar.className='quick blocks'
+ bar.setAttribute('role','group')
+ bar.setAttribute('aria-label','롯데캐슬 블록 선택')
+ ;[...pair,null].forEach((x,i)=>{
+  const btn=document.createElement('button')
+  btn.textContent=x?(i+1)+'블록':'두 블록 함께 보기'
+  btn.setAttribute('aria-pressed',String(x===active))
+  if(x===active)btn.className='on'
+  btn.onclick=()=>{
+   if(!x)return bothBlocks(pair)
+   if(!$('#b'+x.id)){index=-1;$('#q').value='롯데캐슬 시그니처';render()}
+   selectApt(x.id,true)
+  }
+  bar.append(btn)
+ })
+ $('article h2').before(bar)
+}
+async function bothBlocks(pair){
+ cur=null
+ $('#list .active')?.classList.remove('active')
+ $('article').innerHTML='<button class="back" onclick="returnList()">← 목록으로</button><h2>시흥 롯데캐슬 시그니처</h2><div id="both" aria-live="polite">두 블록 거래를 불러오는 중입니다.</div>'
+ blockTabs(pair,null)
+ const panel=$('#both')
+ $('article').scrollIntoView({block:'start'})
+ try{
+  await Promise.all(pair.map(x=>x.tr?null:enrich(x,false)))
+  if(!panel.isConnected)return
+  const rows=pair.flatMap((x,i)=>x.tr.map(z=>({z,label:(i+1)+'블록'}))).sort((a,b)=>b.z[0].localeCompare(a.z[0]))
+  panel.innerHTML='<div class="box">'+pair.map((x,i)=>'<b>'+(i+1)+'블록</b> · '+x.hh+'세대 · 거래 '+x.tr.length+'건<div class="muted">'+(x.asof||'집계일 미확인')+'</div>').join('<hr>')+'</div><h3>분양권 거래 사례 · 계약일 최신순</h3><p class="muted">신고된 거래금액입니다. 호가나 프리미엄과 구분해 주세요.</p><div id="tr" tabindex="0"></div><div class="links">'+official+'</div>'
+  panel.querySelector('#tr').innerHTML=rows.length?'<table><tr><th>블록 / 계약일</th><th>전용 / 층</th><th>거래금액</th></tr>'+rows.map(({z,label})=>'<tr><td><b>'+label+'</b><br>'+z[0].slice(2)+(z[5]?'<br>'+z[5]:'')+'</td><td>'+z[1]+'<br>'+z[2]+'</td><td>'+z[4]+'</td></tr>').join('')+'</table>':'수록된 거래가 없습니다.'
+ }catch{
+  panel.textContent='자료를 불러오지 못했습니다. 두 블록 함께 보기를 다시 눌러 주세요.'
+ }
 }
 function deals(){let k=$('#kind'),m=$('#size'),r=cur.tr.filter(z=>(!k.selectedIndex||k.value==z[3])&&(!m.selectedIndex||m.value==z[1]));$('#tr').innerHTML=r.length?'<table><tr><th>계약일</th><th>전용 / 층</th><th>거래금액</th></tr>'+r.map(z=>'<tr><td>'+z[0].slice(2)+'<br>'+z[3]+(z[5]?'<br>'+z[5]:'')+'</td><td>'+z[1]+'<br>'+z[2]+'</td><td>'+z[4]+'</td></tr>').join('')+'</table>':'해당 조건의 수록 사례가 없습니다.';$('#tr').scrollTop=0}
 function bars(k){let a=cur.annual,v=a.map(z=>{let p=z[k].replaceAll(',','').split('억');return(p.length>1?+p.shift()*10000:0)+(parseInt(p[0])||0)});$('#bars').innerHTML=a.map((z,i)=>'<div class="bars">'+z[0]+'<div class="bar"><div style="width:'+100*v[i]/Math.max(1,...v)+'%"></div></div><span>'+z[k]+' · '+z[k+1]+'건</span></div>').join('')}
