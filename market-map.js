@@ -227,7 +227,12 @@
     if(named.length===1) return named[0];
   }
   function openGuide(o, trades=false) {
-    if (!window.HTMLDialogElement){location.href="apartments.html"+(o?"?apt="+encodeURIComponent(catalogKey(o)):"");return}
+    const params=new URLSearchParams({v:"22"});
+    if(o)params.set("apt",catalogKey(o));
+    if(trades)params.set("trades","1");
+    if(!o && activeMode==="lotte")params.set("lotte","1");
+    const url="apartments.html?"+params;
+    if (!window.HTMLDialogElement){location.href=url;return}
     if (!guide) {
       guide=document.createElement("dialog");
       guide.setAttribute("aria-label","우리동네 단지정보");
@@ -267,7 +272,8 @@
       });
     }
     guide.querySelector('[role="status"]').hidden=true;
-    frame.src="apartments.html?v=21"+(o?"&apt="+encodeURIComponent(catalogKey(o))+(trades?"&trades=1":""):"");
+    guide.querySelector("strong").textContent=trades?"실거래가":"단지정보";
+    frame.src=url;
     guide.showModal();guide.style.display="flex";guide.style.flexDirection="column";
   }
 
@@ -391,6 +397,7 @@
     const desiredMode = window.getMarketMapMode?.() || "standard";
     if (desiredMode === activeMode) return;
     activeMode = desiredMode;
+    get("complex-toggle").hidden=activeMode==="lotte";
     markers.forEach((marker) => marker.setMap(null));
     markers = [];
     if (activeMode === "lotte") {
@@ -486,10 +493,20 @@
       if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
       e.preventDefault();openGuide();
     };
+    get("apt-list")?.addEventListener("click",()=>get("property-grid").scrollIntoView({block:"start"}));
+    for(const id of ["apt-info","apt-prices"]){
+      get(id)?.addEventListener("click",async()=>{
+        let target;
+        if(activeMode!=="lotte" && shownComplexes.length===1){
+          try{target=matchComplex(shownComplexes[0],await catalog())}catch{}
+        }
+        openGuide(target,id==="apt-prices");
+      });
+    }
     if(toggle)toggle.onclick=()=>{
       infoOn=!infoOn;
       toggle.setAttribute("aria-pressed",String(infoOn));
-      toggle.textContent=infoOn?"단지정보 켜짐":"단지정보 꺼짐";
+      toggle.textContent=infoOn?"단지 핀 켜짐":"단지 핀 꺼짐";
       if(!infoOn)clearLayer();
       scheduleLayer();
     };

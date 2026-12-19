@@ -6,9 +6,10 @@
 <header><div><strong>현진부동산</strong><small>HYUNJIN REAL ESTATE</small></div><a class="yellow" href="https://pf.kakao.com/_xbxdyan/chat" target="_blank" rel="noopener">카카오톡 상담</a></header>
 <main><div class="hero"><h1>우리동네 아파트 실거래가</h1><p>시흥시 8개 동 · 단지별 자료 기준일 확인</p><input id="q" placeholder="단지명, 동네 또는 도로명 검색" aria-label="단지 찾기" type="search"></div>
 <nav></nav><div id="compare"></div><section><aside><div class="row"><b id="count"></b><select aria-label="정렬" id="sort"><option>상세 자료순</option><option>가나다순</option><option>매매 거래량순</option><option>준공 최신순</option></select></div><div id="list"></div></aside><article></article></section>
-<footer>정직으로 섬기고, 신뢰로 이어갑니다.<br>현진공인중개사사무소 · 단지정보 v2.1 · 기초자료 확인 2026.12.18<br>단지별 참고사항은 공개자료 기준으로 정리했으며 현장 확인이 필요합니다. 국토교통부 신고자료를 재집계한 실거래모아와 공동주택 기본정보를 정리한 똑똑정보찾기 등을 참고했습니다. 자료별 집계일이 다르며 신고 지연과 해제·정정이 반영되지 않을 수 있습니다. 거래명과 블록을 구분한 목록으로 전체 단지 수와 다를 수 있습니다. 표시 가격은 개별 거래 사례이며 현재 매물의 호가가 아닙니다.</footer></main>
+<footer>정직으로 섬기고, 신뢰로 이어갑니다.<br>현진공인중개사사무소 · 단지정보 v2.2 · 기초자료 확인 2026.12.18<br>단지별 참고사항은 공개자료 기준으로 정리했으며 현장 확인이 필요합니다. 국토교통부 신고자료를 재집계한 실거래모아와 공동주택 기본정보를 정리한 똑똑정보찾기 등을 참고했습니다. 자료별 집계일이 다르며 신고 지연과 해제·정정이 반영되지 않을 수 있습니다. 거래명과 블록을 구분한 목록으로 전체 단지 수와 다를 수 있습니다. 표시 가격은 개별 거래 사례이며 현재 매물의 호가가 아닙니다.</footer></main>
 <script>
 const $=s=>document.querySelector(s),D=['신천동','은행동','대야동','미산동','포동','방산동','매화동','계수동'],link=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener">'+t+' ↗</a>',official=link('https://rt.molit.go.kr/','국토부 실거래가'),norm=s=>s.toLowerCase().replace(/아파트|시흥시|\s/g,'').replace(/블럭|블록/g,'bl')
+const params=new URLSearchParams(location.search),prices=params.has('trades'),lotte=params.has('lotte')
 const framed=window.parent!==window
 if(framed){document.querySelector('header').style.display='none'}
 let index=-1,db,cur,chosen=[],savedY=0
@@ -33,7 +34,7 @@ function enrich(o,click){
  return histories.get(part).then(rows=>{
  const group=rows[o.id]
  if(!group || !Array.isArray(group.tr))throw Error('invalid')
- Object.assign(o,group);if(o.annual&&!o.annual.some(z=>+z[2]||+z[4]))delete o.annual
+ Object.assign(o,group);o.tr.sort((a,b)=>b[0].localeCompare(a[0]));if(o.annual&&!o.annual.some(z=>+z[2]||+z[4]))delete o.annual
  if(cur===o)return selectApt(o.id,click)
  })
 }
@@ -78,8 +79,8 @@ cur=db[id];let o=cur
 $('#list .active')?.classList.remove('active');$('#b'+id).classList.add('active')
 $('article').innerHTML='<button class="back" onclick="returnList()">← 목록으로</button><div class="row"><div class="tag">시흥시 · '+D[o.i]+'</div><button class="pick" id="pick" onclick="pick()">비교 담기</button></div><h2>'+o.n+'</h2><p class="muted">'+[o.addr,o.date?o.date+(o.liftNote?' 준공인가':' 사용승인'):o.y?o.y+'년 준공':'',o.hh?o.hh+'세대':'',o.parcel&&o.parcel!==o.addr?o.parcel:''].filter(Boolean).join(' · ')+'</p>'+(o.note?'<p class="box">'+o.note+'</p>':'')+(o.v?'<div class="box"><div class="muted">매매 신고 사례 '+(s?s.slice(0,3).join(' · '):o.v.includes('(')?'20'+o.v.slice(-6,-1)+' · 면적·층 미확인':'')+'</div><div class="price">'+price(o)+'</div>최근 1년 매매 '+o.a+'건 · 전월세 '+o.b+'건'+(o.asof?'<div class="muted">'+o.asof+' 기준 · '+(o.live?'국토부 갱신':'실거래모아 집계')+'</div>':'')+'</div>':'')+
 '<div class="quick"><button onclick="document.getElementById(&quot;housing&quot;).scrollIntoView()">주차·관리비'+(o.plan?'·평면도':'')+'</button>'+(o.tr.length?'<button onclick="document.getElementById(&quot;mode&quot;).scrollIntoView()">거래 사례</button>':'')+'</div>'+
- (o.annual?'<h3>전용 '+o.size+' 연도별 중앙값</h3><select aria-label="그래프 거래 유형" onchange="bars(+this.value)"><option value="1">매매</option><option value="3">전세</option></select><div id="bars"></div><p class="muted">대표 면적 기준 · 2026년 12월 자료로 작성한 연도별 통계입니다.</p>':'')+
-(o.tr.length?(o.rightsUrl?'<h3>분양권 거래 사례</h3><p class="muted">신고된 분양권 거래금액입니다. 현재 매물 호가나 프리미엄과 구분해 보세요. 계약 전 해제·정정 여부를 확인하세요.</p><div class="links">'+link(o.rightsUrl,'분양권 거래 출처')+'</div>':'<h3>거래 사례</h3>')+'<div class="row" id="mode"><select aria-label="거래 유형" id="kind" onchange="deals()">'+['전체 거래',...new Set(o.tr.map(z=>z[3]))].map(k=>'<option>'+k+'</option>').join('')+'</select><select aria-label="전용면적" id="size" onchange="deals()"><option>전체 면적</option>'+[...new Set(o.tr.map(z=>z[1]))].sort((a,b)=>parseFloat(a)-parseFloat(b)).map(k=>'<option>'+k+'</option>').join('')+'</select></div><div id="tr"></div><p class="muted">수록된 사례만 표시합니다.'+(o.rightsUrl?' 2026년 12월 18일 확인.':' 월세는 보증금 / 월 임대료 순입니다.')+'</p>':'')+
+ (o.annual?'<h3>전용 '+o.size+' 연도별 중앙값</h3><select aria-label="그래프 거래 유형" onchange="bars(+this.value)"><option value="1">매매</option><option value="3">전세</option></select><div id="bars"></div><p class="muted">대표 면적 기준 · '+(o.chartDate?o.chartDate+' 갱신':'2026년 12월 기준')+' · 연도별 통계입니다.</p>':'')+
+(o.tr.length?(o.rightsUrl?'<h3>분양권 거래 사례</h3><p class="muted">신고된 분양권 거래금액입니다. 현재 매물 호가나 프리미엄과 구분해 보세요. 계약 전 해제·정정 여부를 확인하세요.</p><div class="links">'+link(o.rightsUrl,'분양권 거래 출처')+'</div>':'<h3>실거래가</h3>')+'<div class="row" id="mode"><strong>계약일 최신순</strong>'+(o.live?'<small>국토부 · '+o.asof+' 갱신</small>':'')+'<select aria-label="거래 유형" id="kind" onchange="deals()">'+['전체 거래',...new Set(o.tr.map(z=>z[3]))].map(k=>'<option>'+k+'</option>').join('')+'</select><select aria-label="전용면적" id="size" onchange="deals()"><option>전체 면적</option>'+[...new Set(o.tr.map(z=>z[1]))].sort((a,b)=>parseFloat(a)-parseFloat(b)).map(k=>'<option>'+k+'</option>').join('')+'</select></div><div id="tr"></div><p class="muted">수록된 사례만 표시합니다.'+(o.rightsUrl?' ' + (o.live?o.asof+" 국토부 갱신":"2026년 12월 18일 확인.") + '':' 월세는 보증금 / 월 임대료 순입니다.')+'</p>':'')+
 '<div id="housing">'+insights(o)+'</div>'+(o.near?.length?'<h3>주변 학교와 역</h3>'+o.near.join(' · ')+'<p class="muted">직선거리로 실제 도보 거리 및 학교 배정과 다를 수 있습니다.</p>':'')+
 '<div class="links">'+(o.u?link(o.u,o.note?'시흥시 공고':'거래 출처'):'')+(o.src?link(o.src,'단지 출처'):'')+official+link('https://map.naver.com/p/search/'+encodeURIComponent('시흥시 '+D[o.i]+' '+(o.addr||o.n)),'지도 보기')+link('https://www.k-apt.go.kr/','관리비 조회')+'</div><div class="links">'+link('https://realtysh.com/','현진부동산 홈페이지')+'</div>'
 if(framed){
@@ -87,6 +88,28 @@ if(framed){
  go.textContent='이 단지 매물 보기';go.className='on';go.style.marginTop='10px'
  go.onclick=()=>parent.postMessage({type:'hyunjin-listings',apt:D[o.i]+'|'+o.n},location.origin)
  $('article h2').after(go)
+}
+if(prices && o.tr.length){
+ const mode=$('#mode'), title=mode.previousElementSibling
+ const box=document.createElement('div')
+ box.style.display='block'
+ const tr=$('#tr'), foot=tr.nextElementSibling
+ if(!o.rightsUrl)box.append(title)
+ else {box.append(title.previousElementSibling.previousElementSibling,title.previousElementSibling,title)}
+ box.append(mode,tr,foot)
+ $('article h2').after(box)
+}
+if(prices && !o.tr.length)$('article h2').insertAdjacentHTML('afterend','<p>수록된 거래가 없습니다.</p>')
+if(lotte){
+ const switcher=document.createElement('div')
+ switcher.className='quick'
+ db.filter(x=>x.n.includes('롯데캐슬 시그니처')).forEach(x=>{
+ const b=document.createElement('button');b.textContent=x.n.includes('1BL')?'1블록':'2블록'
+ b.setAttribute('aria-pressed',String(x===o));if(x===o)b.className='on'
+ b.onclick=()=>{ $('#q').value='롯데캐슬 시그니처';index=-1;render();selectApt(x.id,true) }
+ switcher.append(b)
+ })
+ $('article h2').before(switcher)
 }
 if(o.annual){const key=o.annual.some(z=>+z[2]>0)?1:3;$('[aria-label="그래프 거래 유형"]').value=key;bars(key)}if(o.tr.length)deals();compare()
 if(click&&matchMedia('(max-width:760px)').matches){savedY=scrollY;document.body.classList.add('detail');window.scrollTo(0,0)}else if(click) $('article').scrollIntoView({block:'start'})
@@ -96,7 +119,10 @@ function bars(k){let a=cur.annual,v=a.map(z=>{let p=z[k].replaceAll(',','').spli
 function pick(){if(chosen.includes(cur))chosen=chosen.filter(o=>o!=cur);else if(chosen.length<3)chosen.push(cur);else return alert('최대 3곳까지 비교할 수 있습니다. 기존 선택을 해제해 주세요.');compare()}
 function compare(){if($('#pick'))$('#pick').textContent=chosen.includes(cur)?'비교 해제':'+ 비교 담기';$('#compare').innerHTML=chosen.length?'<table><tr><th>단지</th><th>준공</th><th>세대</th><th>1년 매매</th><th>매매 사례</th><th></th></tr>'+chosen.map((o,i)=>'<tr><td>'+o.n+'</td><td>'+(year(o)||'—')+'</td><td>'+(o.hh||'—')+'</td><td>'+(o.a||'—')+'</td><td>'+(o.v||'—')+'</td><td><button onclick="chosen.splice('+i+',1);compare()">해제</button></td></tr>').join('')+'</table><p class="muted">　면적·층·거래 시점이 다른 개별 사례입니다.</p>':''}
 $('#q').oninput=()=>{index=-1;render()};$('#sort').onchange=render
-fetch('complexes-v2.json',{cache:'no-cache'}).then(r=>r.json()).then(async a=>{db=a;db.forEach((o,i)=>o.id=i);render()
+fetch('complexes-v2.json',{cache:'no-cache'}).then(r=>r.json()).then(async a=>{db=a;db.forEach((o,i)=>o.id=i)
+ if(prices)$('h1').textContent='실거래가 · 단지 선택'
+ if(lotte)$('#q').value='롯데캐슬 시그니처'
+ render()
  const param=new URLSearchParams(location.search),target=db.find(o=>D[o.i]+'|'+o.n===param.get('apt'))
- if(target){region(target.i);await selectApt(target.id,true);if(param.has('trades'))$('#mode')?.scrollIntoView({block:'start'})}}).catch(()=>$('#list').textContent='자료를 불러오지 못했습니다. 새로고침해 주세요.')
+ if(target){region(target.i);await selectApt(target.id,true)}else if(lotte){const x=db.find(o=>o.n.includes('롯데캐슬 시그니처 1BL'));if(x)await selectApt(x.id,true)}}).catch(()=>$('#list').textContent='자료를 불러오지 못했습니다. 새로고침해 주세요.')
 </script></html>
