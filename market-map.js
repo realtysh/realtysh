@@ -227,7 +227,7 @@
     if(named.length===1) return named[0];
   }
   function openGuide(o, trades=false) {
-    const params=new URLSearchParams({v:"22"});
+    const params=new URLSearchParams({v:"23"});
     if(o)params.set("apt",catalogKey(o));
     if(trades)params.set("trades","1");
     if(!o && activeMode==="lotte")params.set("lotte","1");
