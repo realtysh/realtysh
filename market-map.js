@@ -226,8 +226,46 @@
     const named = local.filter(o => [o.n,o.alias].some(n=>n && simple(n)===simple(group.complex)));
     if(named.length===1) return named[0];
   }
+  const rightsCache=new Map();
+  function rightsLine(o,data,line){
+    const id=data.indexOf(o),part=id%10;
+    if(!rightsCache.has(part))rightsCache.set(part,fetch("apt-history-"+part+".json",{cache:"no-cache"})
+      .then(r=>r.json()).catch(()=>{rightsCache.delete(part);return null}));
+    rightsCache.get(part).then(rows=>{
+      const tx=rows?.[id]?.tr?.filter(z=>z[3]==="분양권"&&!/취소|해제/.test(z[5]||"")).sort((a,b)=>b[0].localeCompare(a[0]))[0];
+      if(tx){line.textContent="분양권 "+tx[4].replace("만원","만");line.title=tx[0]+" · "+tx[1]+" · "+tx[2];}
+    }).catch(()=>{});
+  }
+  function priceRanges(apt,data,cards){
+    const amounts=new Map();
+    for(const card of cards){
+      const d=card.dataset,price=Number(d.marketPrice);
+      if(!(price>0&&Number.isFinite(price))||!["sale","lease"].includes(d.deal))continue;
+      if((apt.rights?"presale":"apartment")!==d.kind)continue;
+      const address=addressKey(d.mapAddress);
+      const group={region:"시흥시 "+districts[apt.i],complex:d.mapComplex,addressKeys:new Set([address])};
+      if(!addresses(apt).includes(address)&&!address.startsWith(addressKey(group.region)))continue;
+      if(matchComplex(group,data)!==apt)continue;
+      const label=d.deal==="lease"?"전세":apt.rights?"분양권 매매":"매매";
+      if(!amounts.has(label))amounts.set(label,[]);
+      amounts.get(label).push(price);
+    }
+    return [...amounts].map(([label,values])=>[label,Math.min(...values),Math.max(...values),values.length]);
+  }
+  async function sendPrices(key){
+    let ranges=null;
+    try{
+      const data=await catalog(),apt=data.find(o=>catalogKey(o)===key);
+      if(!apt)return;
+      if(typeof loadListings==="function")await loadListings();
+      if(typeof listingsLoadedAt!=="undefined"&&Number.isFinite(listingsLoadedAt)){
+        ranges=priceRanges(apt,data,document.querySelectorAll('#property-grid .property-card[data-map-complex]'));
+      }
+    }catch{}
+    if(guide.open)frame.contentWindow.postMessage({type:"hyunjin-range",apt:key,ranges},location.origin);
+  }
   function openGuide(o, trades=false) {
-    const params=new URLSearchParams({v:"23"});
+    const params=new URLSearchParams({v:"24"});
     if(o)params.set("apt",catalogKey(o));
     if(trades)params.set("trades","1");
     if(!o && activeMode==="lotte")params.set("lotte","1");
@@ -247,7 +285,9 @@
       guide.querySelector("button").onclick=()=>guide.close();
       guide.onclose=()=>{guide.style.display="none";frame.src="about:blank";selectionNumber++};
       window.addEventListener("message",async e=>{
-        if(e.source!==frame.contentWindow || e.origin!==location.origin || !guide.open || e.data?.type!=="hyunjin-listings")return;
+        if(e.source!==frame.contentWindow || e.origin!==location.origin || !guide.open)return;
+        if(e.data?.type==="hyunjin-quotes")return sendPrices(e.data.apt);
+        if(e.data?.type!=="hyunjin-listings")return;
         const token=++selectionNumber;
         const note=guide.querySelector('[role="status"]');
         note.hidden=false;note.textContent="공개 매물을 확인하고 있습니다.";
@@ -303,19 +343,25 @@
     for(const g of shownGroups)busy.push(xy(g.position));
     const add=(o,point,hasCards,count=0)=>{
       if(!map.getBounds().contain(point))return;
-      const p=xy(point), y=p.y-(hasCards?45:0);
+      const p=xy(point), y=p.y-(hasCards?57:0);
       if(!hasCards&&busy.some(q=>Math.abs(q.x-p.x)<88&&Math.abs(q.y-y)<46))return;
-      if(busy.some(q=>q.label&&Math.abs(q.x-p.x)<139&&Math.abs(q.y-y)<48))return;
+      if(busy.some(q=>q.label&&Math.abs(q.x-p.x)<139&&Math.abs(q.y-y)<63))return;
       busy.push({x:p.x,y,label:true});
       const label=document.createElement("button");
       label.type="button";label.title=o.n+" 단지정보";
-      label.style.cssText="background:"+(hasCards?"#1459a6":"#f1f3f5")+";color:"+(hasCards?"white":"#35414c")+";border:1px solid "+(hasCards?"white":"#8995a0")+";padding:4px 7px;border-radius:8px;box-shadow:0 1px 4px #0003;font:bold 12px/1.35 sans-serif;cursor:pointer;width:135px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"+(hasCards?"transform:translateY(-47px)":"");
+      label.style.cssText="background:"+(hasCards?"#1459a6":"#f1f3f5")+";color:"+(hasCards?"white":"#35414c")+";border:1px solid "+(hasCards?"white":"#8995a0")+";padding:4px 7px;border-radius:8px;box-shadow:0 1px 4px #0003;font:bold 12px/1.35 sans-serif;cursor:pointer;width:135px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"+(hasCards?"transform:translateY(-57px)":"");
       label.setAttribute("aria-label",o.n+" 단지정보 · 검색 매물 "+count+"건");
-      label.textContent=(hasCards?count+"건 · ":"")+o.n;
-      if(!o.v || o.v==="-"){const line=document.createElement("div");line.textContent=o.rights?"분양권 거래 보기":"단지정보 보기";label.append(line)}
+      label.textContent=o.n.replace(/^시흥 롯데캐슬 시그니처 ([12])BL$/,"롯데캐슬 $1블록");
+      if(hasCards){
+        const badge=document.createElement("div");
+        badge.textContent="매물 "+count+"건 · 단지정보";
+        badge.style.cssText="font:600 11px/1.5 sans-serif;color:#fff3ae";
+        label.append(badge);
+      }
+      if(!o.v || o.v==="-"){const line=document.createElement("div");line.textContent=o.rights?"분양권 거래 보기":"단지정보 보기";label.append(line);if(o.rights)rightsLine(o,data,line)}
       if(o.v&&o.v!=="-"){
         const sub=document.createElement("small");sub.style.cssText="display:block;font:12px/1.4 sans-serif;color:inherit";
-        sub.textContent="실거래 "+o.v.replace("만원","만");label.append(sub);
+        sub.textContent="실거래 "+o.v.split(" (")[0].replace("만원","만");sub.title="최근 매매 실거래 "+o.v;label.append(sub);
       }
       label.onclick=()=>openGuide(o);
       const pin=new kakao.maps.CustomOverlay({position:point,content:label,xAnchor:.5,yAnchor:.5,zIndex:2,clickable:true});
@@ -327,7 +373,7 @@
       if(!o||marked.has(o))continue;
       marked.add(o);add(o,g.position,true,shownComplexes.filter(x=>x.cards.some(c=>c.hasAttribute("data-map-complex"))&&matchComplex(x,data)===o).reduce((n,x)=>n+x.cards.length,0));
     }
-    hint.textContent="파랑 · 검색 매물 있음　회색 · 매칭 없음　숫자 · 매물 보기";
+    hint.textContent="단지명 · 실거래가와 KB시세 확인　숫자 핀 · 매물 보기";
     if(!geocoder.coord2RegionCode)return;
     const center=map.getCenter();
     const area=await new Promise(resolve=>geocoder.coord2RegionCode(center.getLng(),center.getLat(),list=>{
@@ -489,6 +535,11 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const homeGuide=get("complex-guide"), toggle=get("complex-toggle");
+    const targetKey=new URLSearchParams(location.search).get("complex");
+    if(targetKey&&homeGuide&&window.HTMLDialogElement)catalog().then(rows=>{
+      const target=rows.find(o=>catalogKey(o)===targetKey);
+      if(target&&!guide?.open)openGuide(target);
+    }).catch(()=>{});
     if(homeGuide && window.HTMLDialogElement)homeGuide.onclick=e=>{
       if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
       e.preventDefault();openGuide();
