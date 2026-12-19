@@ -6,11 +6,19 @@
 .blocks button{padding:9px 1px;min-height:44px;font-weight:650}
 .blocks button:not(.on){background:#edf7f5;color:#075c53}
 #both b{color:#08655e}
+.quotes{display:block;margin:14px 0;padding:14px;background:#f1f8f7;border:1px solid #d7e9e5;border-radius:14px;font-size:14px}
+.quoteHead,.qs{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.quoteHead b{font-size:17px}.quoteHead a{background:#ffdf66;color:#322b1e;padding:8px 10px}
+.qs{justify-content:flex-start;margin-top:10px}.qs select{max-width:100%;font-size:14px}
+#ask{white-space:pre-line;border-bottom:1px solid #cfe0dc;padding:10px 0;font-weight:600}
+#trend b{color:#06635c}.month{display:grid;align-items:center;grid-template-columns:38px 1fr 103px;gap:5px;font-size:13px;margin:5px 0}
+.month i{height:9px;border-radius:6px;background:#128376}.month span:last-child{text-align:right}
+.quotes .muted{font-size:12px;line-height:1.5;color:#526967}
 </style>
 <header><div><strong>현진부동산</strong><small>HYUNJIN REAL ESTATE</small></div><a class="yellow" href="https://pf.kakao.com/_xbxdyan/chat" target="_blank" rel="noopener">카카오톡 상담</a></header>
 <main><div class="hero"><h1>우리동네 아파트 실거래가</h1><p>시흥시 8개 동 · 단지별 자료 기준일 확인</p><input id="q" placeholder="단지명, 동네 또는 도로명 검색" aria-label="단지 찾기" type="search"></div>
 <nav></nav><div id="compare"></div><section><aside><div class="row"><b id="count"></b><select aria-label="정렬" id="sort"><option>상세 자료순</option><option>가나다순</option><option>매매 거래량순</option><option>준공 최신순</option></select></div><div id="list"></div></aside><article></article></section>
-<footer>정직으로 섬기고, 신뢰로 이어갑니다.<br>현진공인중개사사무소 · 단지정보 v2.2 · 기초자료 확인 2026.12.18<br>단지별 참고사항은 공개자료 기준으로 정리했으며 현장 확인이 필요합니다. 국토교통부 신고자료를 재집계한 실거래모아와 공동주택 기본정보를 정리한 똑똑정보찾기 등을 참고했습니다. 자료별 집계일이 다르며 신고 지연과 해제·정정이 반영되지 않을 수 있습니다. 거래명과 블록을 구분한 목록으로 전체 단지 수와 다를 수 있습니다. 표시 가격은 개별 거래 사례이며 현재 매물의 호가가 아닙니다.</footer></main>
+<footer>정직으로 섬기고, 신뢰로 이어갑니다.<br>현진공인중개사사무소 · 단지정보 v2.4 · 기초자료 확인 2026.12.18<br>단지별 참고사항은 공개자료 기준으로 정리했으며 현장 확인이 필요합니다. 국토교통부 신고자료를 재집계한 실거래모아와 공동주택 기본정보를 정리한 똑똑정보찾기 등을 참고했습니다. 자료별 집계일이 다르며 신고 지연과 해제·정정이 반영되지 않을 수 있습니다. 거래명과 블록을 구분한 목록으로 전체 단지 수와 다를 수 있습니다. 표시 가격은 개별 거래 사례이며 현재 매물의 호가가 아닙니다.</footer></main>
 <script>
 const $=s=>document.querySelector(s),D=['신천동','은행동','대야동','미산동','포동','방산동','매화동','계수동'],link=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener">'+t+' ↗</a>',official=link('https://rt.molit.go.kr/','국토부 실거래가'),norm=s=>s.toLowerCase().replace(/아파트|시흥시|\s/g,'').replace(/블럭|블록/g,'bl')
 const params=new URLSearchParams(location.search),prices=params.has('trades'),lotte=params.has('lotte')
@@ -93,6 +101,7 @@ if(framed){
  go.onclick=()=>parent.postMessage({type:'hyunjin-listings',apt:D[o.i]+'|'+o.n},location.origin)
  $('article h2').after(go)
 }
+marketPanel(o,click)
 if(prices && o.tr.length){
  const mode=$('#mode'), title=mode.previousElementSibling
  const box=document.createElement('div')
@@ -109,6 +118,80 @@ if(pair.length===2&&pair.includes(o))blockTabs(pair,o)
 if(o.annual){const key=o.annual.some(z=>+z[2]>0)?1:3;$('[aria-label="그래프 거래 유형"]').value=key;bars(key)}if(o.tr.length)deals();compare()
 if(click&&matchMedia('(max-width:760px)').matches){if(!document.body.classList.contains('detail'))savedY=scrollY;document.body.classList.add('detail');window.scrollTo(0,0)}else if(click) $('article').scrollIntoView({block:'start'})
 }
+const kbPages={"신천동|시흥신천삼환나우빌":"24501","신천동|신천코아루웰라움":"39885","신천동|시흥5차푸르지오":"23758","신천동|시흥신천휴먼시아":"21952","신천동|동진":"3747","신천동|동진2":"3765","신천동|태광":"3757","신천동|동진1":"3764","신천동|현진1차":"3762","신천동|경남아너스빌아파트":"13448","신천동|뉴월드":"3742","신천동|현대":"3761","신천동|금보":"3741","신천동|현진2차":"3766","신천동|경신둥지":"3740","신천동|동경4":"3746","신천동|대보":"3743","신천동|우진둥지":"3754","신천동|한미금강":"3758","신천동|제성":"3756","신천동|상아":"3752","신천동|장미":"3755","신천동|한영둥지":"3760","신천동|은하수드림힐":"22110","신천동|청담아이리스":"42398","신천동|조양휴캐슬":"24888","신천동|동경3":"3745","신천동|부강":"3750","신천동|무지개":"3749","신천동|일신":"38257","신천동|신천센트럴":"34175","은행동|은계파크자이":"42397","은행동|은계센트럴타운":"32126","은행동|시흥은계한양수자인더클래스":"33465","은행동|은계브리즈힐":"35053","은행동|네이처포레":"438519","은행동|시흥은계호반써밋플레이스":"33366","은행동|신명":"3796","은행동|제일풍경채더숲":"39636","은행동|시흥은계우미린더퍼스트":"33548","은행동|두산":"3785","은행동|벽산3차":"3786","은행동|대우2차":"3781","은행동|우남":"3797","은행동|은행마을녹원":"3779","은행동|풍림아이원":"12388","은행동|진주":"3793","은행동|연희":"3777","은행동|예스라이프":"22702","은행동|삼성홈타운":"15511","은행동|동경5차":"3783","은행동|광덕2":"3778","은행동|동경6차":"3784","은행동|철산":"3794","은행동|한영":"3795","은행동|삼은넥스타운":"20168","은행동|신성":"3790","대야동|시흥센트럴푸르지오":"35317","대야동|대야역두산위브더파크":"40132","대야동|은계어반리더스":"37136","대야동|우성2":"3739","대야동|서해":"3732","대야동|이편한세상시흥센텀하임":"35395","대야동|시흥은계우미린레이크":"33551","대야동|서강2":"3731","대야동|청구2":"3729","대야동|늘푸른벽산":"3780","대야동|삼보":"3726","대야동|우남한신":"3734","대야동|극동":"3727","대야동|서강1":"3788","대야동|삼호":"3730","대야동|동신":"12639","대야동|청구1":"3737","대야동|우성1":"3791","대야동|현대":"3736","대야동|영남1":"3728","대야동|영남2":"3738","미산동|상아그린":"3774","미산동|부국미산아파트(1동2동3동)":"3773","미산동|해가든더클래식":"22687","미산동|경신":"3771","포동|태산아파트":"3769","포동|태헌3차아파트":"3775","포동|서강":"3770","포동|동진":"3767","포동|무궁화":"3772","매화동|서능1차(101~103동)":"3806","매화동|매화마을홍익":"3800","매화동|삼화그린":"3805","매화동|금강2차":"3802","매화동|동진":"3804","매화동|제성":"3809","매화동|대원":"3803","매화동|영동":"3808","매화동|대성101동":"3811","대야동|벽산":"19185","신천동|산호3차":"3751","은행동|광덕":"3798","신천동|우남한신휴플러스":"3759","은행동|시흥성원샹떼빌":"3789","신천동|명성":"33147","포동|태헌신관2차아파트":"15644"}
+const aptKey=o=>D[o.i]+'|'+o.n
+function amount(s){
+ const m=s.replace(/[ ,]/g,'').match(/^(?:(\d+)억)?(?:(\d+)만)?원?$/)
+ return m?(+m[1]||0)*10000+(+m[2]||0):0
+}
+function money(n){
+ n=Math.round(n)
+ return (n>=10000?Math.floor(n/10000)+'억':'')+(n%10000?(n>=10000?' ':'')+(n%10000).toLocaleString('ko-KR')+'만원':'원')
+}
+function periodEnd(){
+ const now=new Date(Date.now()+32400000)
+ const start=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-5,1))
+ const fmt=d=>d.toISOString().slice(0,10).replaceAll('-','.')
+ return [fmt(start),fmt(now)]
+}
+function series(o,kind,area){
+ const [start,end]=periodEnd()
+ const rows=o.tr.filter(z=>z[3]===kind&&z[1]===area&&z[0]<=end&&amount(z[4])&&!/취소|해제/.test(z[5]||''))
+ const recent=rows.filter(z=>z[0]>=start)
+ const avg=a=>Math.round(a.reduce((sum,z)=>sum+amount(z[4]),0)/a.length)
+ const months=[...new Set(recent.map(z=>z[0].slice(0,7)))].reverse().map(m=>[m,avg(recent.filter(z=>z[0].startsWith(m)))])
+ return {last:rows[0],mean:recent.length?avg(recent):null,count:recent.length,months,start,end}
+}
+function marketPanel(o,click){
+ const key=aptKey(o),kb=kbPages[key]
+ const panel=document.createElement('section')
+ panel.className='quotes'
+ panel.innerHTML='<div class="quoteHead"><b>시세 · 실거래가</b>'+link(kb?'https://kbland.kr/se/c/'+kb:'https://kbland.kr/',kb?'KB시세 확인':'KB부동산 홈')+'</div>'+
+ (!kb?'<p class="muted">KB부동산에서 '+D[o.i]+' '+o.n+' 검색 · 시세가 없을 수 있습니다.</p>':'')+
+ '<div id="ask" aria-live="polite"></div><div class="qs"></div><div id="trend" aria-live="polite"></div>'
+ $('article h2').after(panel)
+ const ask=$('#ask')
+ if(framed&&location.origin!=='null'){
+  ask.textContent='공개 매물 호가 확인 중…'
+  if(!matchMedia('(max-width:760px)').matches||click||document.body.classList.contains('detail')){
+   parent.postMessage({type:'hyunjin-quotes',apt:key},location.origin)
+   setTimeout(()=>{if(ask.isConnected&&ask.textContent==='공개 매물 호가 확인 중…')ask.textContent='호가 확인이 지연됩니다. 이 단지 매물 보기를 눌러 주세요.'},8500)
+  }
+ }else ask.innerHTML=link('https://realtysh.com/?complex='+encodeURIComponent(key),'현진부동산 매물 호가 확인')
+ const types=['매매','분양권','전세'].filter(k=>o.tr.some(z=>z[3]===k&&amount(z[4])))
+ if(!types.length){$('#trend').textContent='평균을 계산할 매매·분양권·전세 자료가 없습니다.';return}
+ const controls=panel.querySelector('.qs')
+ const field=(name,values)=>{
+  const el=document.createElement('select')
+  el.setAttribute('aria-label',name)
+  for(const v of values)el.add(new Option(v,v))
+  controls.append(el);return el
+ }
+ const type=field('시세 거래 유형',types),area=field('시세 전용면적',[])
+ function draw(){
+  const {last,mean,count,months,start,end}=series(o,type.value,area.value)
+  const max=Math.max(1,...months.map(x=>x[1]))
+  $('#trend').innerHTML=(last?'<p>최근 '+type.value+' <b>'+last[4]+'</b> <span class="muted">'+last[0]+' · '+last[2]+'</span></p>':'')+
+    '<p>6개월 평균 <b>'+(mean?money(mean)+' · '+count+'건':'거래 없음')+'</b></p>'+
+    months.map(([m,v])=>'<div class="month"><span>'+m.slice(2)+'</span><i style="width:'+100*v/max+'%"></i><span>'+money(v)+'</span></div>').join('')+
+    '<p class="muted">'+start+' ~ '+end+' · 수록 거래 기준<br>같은 전용면적의 월별 평균 · 거래가 있는 달만 표시</p>'
+ }
+ type.onchange=()=>{
+  area.replaceChildren()
+  const sizes=[...new Set(o.tr.filter(z=>z[3]===type.value&&amount(z[4])).map(z=>z[1]))]
+  const latest=sizes[0]
+  for(const v of sizes.sort((a,b)=>parseFloat(a)-parseFloat(b)))area.add(new Option('전용 '+v,v))
+  area.value=latest;draw()
+ }
+ area.onchange=draw;type.onchange()
+}
+window.addEventListener('message',e=>{
+ const data=e.data,ask=$('#ask')
+ if(!framed||e.origin!==location.origin||e.source!==parent||!cur||!ask||data?.type!=='hyunjin-range'||data.apt!==aptKey(cur))return
+ if(!Array.isArray(data.ranges)){ask.textContent='매물 호가를 확인할 수 없습니다.';return}
+ ask.textContent=data.ranges.map(([k,min,max,n])=>k+' '+money(min)+(min!==max?' ~ '+money(max):'')+' ('+n+'건)').join('\n')
+ ask.textContent=ask.textContent?'현재 호가 · 단지 전체 면적\n'+ask.textContent:'연결된 매매·전세 호가가 없습니다.'
+})
 function blockTabs(pair,active){
  const bar=document.createElement('div')
  bar.className='quick blocks'
