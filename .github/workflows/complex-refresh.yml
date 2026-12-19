@@ -1,5 +1,10 @@
 name: Siheung verified apartment transactions
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/scripts/refresh-complex.py"
+      - ".github/workflows/complex-refresh.yml"
   schedule:
     - cron: '0 22 * * *'
   workflow_dispatch:
@@ -14,11 +19,21 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+      - name: Check API configuration
+        id: config
+        env:
+          HAS_KEY: ${{ secrets.MOLIT_SERVICE_KEY != '' }}
+        run: |
+          echo "enabled=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" != "true" ]; then echo "::warning::MOLIT_SERVICE_KEY missing. Existing transactions retained."; fi
       - name: Read official sales and rentals
+        if: steps.config.outputs.enabled == 'true'
         env:
           MOLIT_SERVICE_KEY: ${{ secrets.MOLIT_SERVICE_KEY }}
-        run: python3 .github/scripts/refresh-complex.py
+        run: |
+          python3 .github/scripts/refresh-complex.py
       - name: Save changed public data and deploy with existing hosting action
+        if: steps.config.outputs.enabled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
