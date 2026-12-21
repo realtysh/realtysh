@@ -1614,6 +1614,56 @@ function buildLegalRows(fd) {
 
 postForm.elements.namedItem("propertyType").addEventListener("change", setLegalFieldVisibility);
 
+// Mark only new listing photos, before they leave the administrator's browser.
+function drawListingWatermark(ctx, width, height) {
+  const label = "현진공인중개사사무소";
+  ctx.save();
+  ctx.font = '700 100px "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif';
+  const scale = Math.min(0.46 * width / ctx.measureText(label).width, height * 0.078 / 100);
+  ctx.translate(width / 2, height * 0.59);
+  ctx.scale(scale, scale);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(40,40,40,0.62)";
+  ctx.shadowBlur = Math.max(1, scale * 5);
+  ctx.shadowOffsetY = Math.max(1, scale * 3);
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = "rgba(60,60,60,0.25)";
+  ctx.strokeText(label, 0, 0);
+  ctx.fillStyle = "rgba(255,255,255,0.30)";
+  ctx.fillText(label, 0, 0);
+  ctx.restore();
+}
+
+async function markNewListingPhoto(file) {
+  const url = URL.createObjectURL(file);
+  const canvas = document.createElement("canvas");
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const ratio = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("canvas");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    drawListingWatermark(ctx, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.91));
+    if (!blob || !blob.size || blob.size > 10 * 1024 * 1024) throw new Error("size");
+    return new File([blob], "listing.jpg", { type: "image/jpeg" });
+  } catch {
+    const error = new Error(file.name + ": 워터마크를 넣지 못해 사진 등록을 중단했습니다. JPG 사진으로 다시 시도해 주세요.");
+    error.name = "CloudinaryUploadError";
+    throw error;
+  } finally {
+    URL.revokeObjectURL(url);
+    canvas.width = canvas.height = 0;
+  }
+}
+
 async function uploadImage(file) {
   const formData = new FormData();
   formData.append("file", file);
@@ -1735,7 +1785,7 @@ postForm.addEventListener("submit", async (event) => {
     const uploadedUrls = [];
     for (const file of photoFiles) {
       postFormStatus.textContent = `사진 업로드 중입니다... (${file.name})`;
-      const uploadedUrl = await uploadImage(file);
+      const uploadedUrl = await uploadImage(await markNewListingPhoto(file));
       uploadedUrls.push(uploadedUrl);
       postData.photoUrls.push(uploadedUrl);
     }
