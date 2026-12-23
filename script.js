@@ -203,7 +203,10 @@ function createPostCard(post) {
   const deleteButton = createTextElement("button", "post-delete-button", "삭제");
   deleteButton.type = "button";
   deleteButton.addEventListener("click", () => deletePost(post.id));
-  actions.append(editButton, deleteButton);
+  const closeSale = createTextElement("button","post-edit-button","거래완료 보관");
+  closeSale.type = "button";
+  closeSale.addEventListener("click", () => setClosedListing(closeSale,post.id,post,false));
+  actions.append(editButton, closeSale, deleteButton);
   card.append(actions);
   if (isAdmin && database && post.id) {
     const uid=auth.currentUser?.uid;
@@ -565,6 +568,8 @@ function renderPosts() {
 function updateAdminControls() {
   adminAccess.textContent = isAdmin ? "관리자 로그아웃" : "관리자 로그인";
   postCreateButton.hidden = !isAdmin;
+  closedListButton.hidden = !isAdmin;
+  if (!isAdmin && closedDialog.open) closedDialog.close();
   if (inquiryManageButton) inquiryManageButton.hidden = !isAdmin;
   const newsCreateControl = document.querySelector("#news-create");
   if (newsCreateControl) newsCreateControl.hidden = !isAdmin;
@@ -2181,6 +2186,88 @@ function connectNeighborhoodNews(){if(!database)return;newsCollection().orderBy(
 newsForm?.addEventListener('submit',async e=>{e.preventDefault();if(!database||!isAdmin)return;const title=newsForm.elements.title.value.trim();const html=safeNewsHtml(newsEditor.innerHTML);const content=newsEditor.innerText.trim();if(!title||!content){newsStatus.textContent='제목과 내용을 입력해 주세요.';return}if(new Blob([html]).size>850000){newsStatus.textContent='사진 용량이 너무 큽니다. 사진 수를 줄여 주세요.';return}
  newsSaveButton.disabled=true;newsStatus.textContent='저장 중입니다.';
  try{const now=firebase.firestore.FieldValue.serverTimestamp();if(newsEditId.value){await newsCollection().doc(newsEditId.value).update({title,content,html,updatedAt:now})}else{await newsCollection().add({title,content,html,createdAt:now,updatedAt:now})}resetNewsEditor();newsStatus.textContent='';}catch(err){console.error(err);newsStatus.textContent='저장하지 못했습니다. 관리자 권한과 저장 용량을 확인해 주세요.'}finally{newsSaveButton.disabled=false}
+});
+
+// Keep the post ID, private memo, media and comment paths intact across a reversible move.
+async function moveClosedListing(postId, restore, expected, uid) {
+  const live = database.collection("posts").doc(postId);
+  const saved = database.collection("naverDrafts").doc("closedPost_" + postId);
+  return database.runTransaction(async tx => {
+    const current = await tx.get(live);
+    const archive = await tx.get(saved);
+    if (!isAdmin || !uid || auth.currentUser?.uid !== uid) throw Error("관리자 로그인 상태를 다시 확인하세요.");
+    if (restore ? current.exists || !archive.exists : !current.exists || archive.exists)
+      throw Error("공개 상태가 바뀌었습니다. 새로고침 후 확인하세요.");
+    const data = restore ? archive.data().savedPost : current.data();
+    if (!data || (restore && archive.data().closedListingId !== postId) ||
+        ["title","price","dealType","location","propertyType"].some(key => expected[key] !== data[key]) ||
+        !data.updatedAt?.isEqual?.(expected.updatedAt))
+      throw Error("매물 내용이 변경되었거나 확인되지 않습니다. 새로고침 후 확인하세요.");
+    if (restore) {
+      tx.set(live, data);
+      tx.delete(saved);
+    } else {
+      tx.set(saved, {closedListingId:postId, savedPost:data, closedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      tx.delete(live);
+    }
+    return data;
+  });
+}
+
+async function setClosedListing(button, id, data, restore) {
+  if (!database || !isAdmin || button.disabled) return;
+  const uid = auth.currentUser?.uid;
+  const question = restore ? "다시 거래 가능한 매물임을 확인하고 공개하시겠습니까?" :
+    "국토부 실거래와 해당 매물의 거래완료를 모두 확인하셨습니까? 같은 층의 다른 세대일 수 있습니다. 확인한 매물만 비공개 보관하세요.";
+  if (!window.confirm(data.title + " · " + data.price + "\n" + question)) return;
+  button.disabled = true;
+  try {
+    const result = await moveClosedListing(id, restore, data, uid);
+    ++listingRevision;
+    posts = posts.filter(p => p.id !== id);
+    if (restore) posts.unshift({...result,id});
+    if (closedDialog.open) closedDialog.close();
+    renderPosts();
+    setFirebaseStatus(restore ? "매물을 다시 공개했습니다." : "거래완료 매물을 비공개 보관했습니다.", "connected");
+  } catch (error) {
+    window.alert("처리 상태를 확인하세요. " + error.message);
+  } finally { button.disabled = false; }
+}
+
+const closedDialog = document.createElement("dialog");
+closedDialog.style.cssText = "max-width:min(92vw,640px);max-height:80vh;overflow:auto;border:1px solid #bccdc7;border-radius:12px";
+document.body.append(closedDialog);
+const closedListButton = createTextElement("button","post-edit-button admin-only","거래완료 보관함");
+closedListButton.type = "button";
+closedListButton.hidden = true;
+postCreateButton.before(closedListButton);
+closedDialog.addEventListener("close",()=>closedDialog.replaceChildren());
+closedListButton.addEventListener("click", async () => {
+  if (!isAdmin || !database || closedDialog.open) return;
+  const uid = auth.currentUser?.uid;
+  const close = createTextElement("button","post-edit-button","닫기");
+  close.type = "button";
+  close.onclick = () => closedDialog.close();
+  const status = createTextElement("p","","보관 매물 조회 중");
+  closedDialog.replaceChildren(close,status);
+  closedDialog.showModal();
+  try {
+    const snap = await database.collection("naverDrafts").orderBy("closedAt","desc").get();
+    if (!isAdmin || auth.currentUser?.uid !== uid || !status.isConnected) return;
+    let count = 0;
+    for (const doc of snap.docs) {
+      const {closedListingId:id,savedPost:data} = doc.data();
+      if (!data || !id || doc.id !== "closedPost_"+id) continue;
+      const row = createTextElement("p","",data.title+" · "+data.price+" ");
+      const restore = createTextElement("button","post-edit-button","다시 공개");
+      restore.type = "button";
+      restore.onclick = () => setClosedListing(restore,id,data,true);
+      row.append(restore);
+      closedDialog.append(row);
+      count++;
+    }
+    status.textContent = "거래완료 비공개 보관 " + count + "건";
+  } catch { status.textContent = "보관함을 불러오지 못했습니다."; }
 });
 
 // Initialize Firebase after all bindings have been declared.
