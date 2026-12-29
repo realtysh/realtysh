@@ -37,8 +37,7 @@ const rootFiles = [
   "rss.xml",
   "naver67821871de9a89c332917067e316e832.html",
   "google406b1ef14534d6cc.html",
-  "remote.html",
-  "현진부동산_원격지원_도구.bat.txt"
+  "remote.html"
 ];
 
 function directoryAt(name, create = false) {
