@@ -13,6 +13,8 @@
       "index_backup_*.html",
       "script_backup_*.js",
       "*.zip",
+      "**/현진부동산_원격지원_도구.bat",
+      "**/현진부동산_원격지원_도구.bat.txt",
       "**/realtysh_data*.txt",
       "**/매물검수_v*.txt",
       "**/건축공통_v*.json",

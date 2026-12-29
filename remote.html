@@ -206,17 +206,16 @@
         <section class="remote-card remote-guest" aria-labelledby="guest-title">
           <p class="eyebrow">FOR VISITORS</p>
           <h2 id="guest-title">🙋 손님용 · 원격지원 받기</h2>
-          <p class="remote-desc">Windows 10/11 PC에서 아래 프로그램을 받아 실행해 주세요. 실행하면 원격지원 프로그램(RustDesk)이 자동으로 설치되고, 사장님 화면에 도움 요청이 접수됩니다.</p>
+          <p class="remote-desc">Windows 10/11 PC에서 RustDesk 공식 무료 원격지원 프로그램을 받아 실행해 주세요. 전화로 접수한 뒤 고객님의 동의를 받아 원격지원을 진행합니다.</p>
 
-          <p class="remote-ready-note" id="remote-ready-note"><strong>✅ 지금 바로 사용하실 수 있습니다.</strong> Windows 10/11 PC 전용 프로그램입니다. 아래 버튼으로 <code>현진부동산_원격지원_도구.bat</code> 파일을 받아 실행해 주세요. 휴대폰·태블릿·맥에서는 실행되지 않습니다.</p>
-          <p class="remote-pending" id="remote-pending" role="status" hidden>⏳ 지금은 원격지원 서버 연결을 준비하고 있습니다. 준비가 끝나면 이 버튼으로 프로그램을 받으실 수 있습니다. 급하시면 아래 전화번호로 연락 주세요.</p>
+          <p class="remote-ready-note"><strong>✅ 공식 무료 다운로드</strong> 아래 버튼은 RustDesk 공식 GitHub 배포 페이지로 연결됩니다. 일반적인 Windows 64비트 PC는 Windows의 x86-64 (64-bit) EXE를 선택해 주세요.</p>
 
           <div class="remote-download-row">
-            <a class="remote-download-btn" id="tool-download" href="현진부동산_원격지원_도구.bat.txt" download="현진부동산_원격지원_도구.bat">
+            <a class="remote-download-btn" id="tool-download" href="https://github.com/rustdesk/rustdesk/releases/latest" target="_blank" rel="noopener noreferrer">
               <span class="remote-download-icon" aria-hidden="true">⬇</span>
               <span class="remote-download-text">
-                <strong id="tool-download-label">원격지원 프로그램 다운로드</strong>
-                <small>현진부동산_원격지원_도구.bat · Windows 10/11 PC 전용 (휴대폰·맥 불가)</small>
+                <strong id="tool-download-label">RustDesk 공식 무료 다운로드</strong>
+                <small>공식 배포 페이지에서 Windows용 EXE 선택 · 새 창</small>
               </span>
             </a>
           </div>
@@ -225,29 +224,28 @@
             <h3>이렇게 사용하세요</h3>
             <ol class="remote-steps">
               <li>
-                <strong>프로그램 받아 실행</strong>
-                <span>위 [원격지원 프로그램 다운로드] 버튼으로 <code>현진부동산_원격지원_도구.bat</code> 파일을 받아 두 번 눌러 실행합니다. Windows가 "관리자 권한으로 실행"을 물으면 [예]를 눌러 주세요.</span>
+                <strong>공식 프로그램 받기</strong>
+                <span>위 버튼을 눌러 RustDesk 공식 배포 페이지에서 PC에 맞는 Windows EXE를 내려받아 실행해 주세요.</span>
               </li>
               <li>
-                <strong>원격지원 받기</strong>
-                <span>프로그램에서 [🙋 원격지원 받기 (자동 연결)] 버튼을 누르고 1~2분 기다립니다. RustDesk 설치와 연결 준비가 끝나면 사장님께 요청이 자동으로 전달됩니다.</span>
+                <strong>전화로 원격지원 요청</strong>
+                <span>아래 현진부동산 전화번호로 연락하시고 RustDesk 화면에 표시되는 ID를 알려 주세요. 공식 프로그램으로는 기존 자동 요청 기능이 작동하지 않습니다.</span>
               </li>
               <li>
-                <strong>사장님 연결</strong>
-                <span>사장님이 [최근 요청]에서 [연결] 버튼을 누르면 바로 도와드릴 수 있습니다. 전화 주시면 더 빠릅니다. 작업이 끝나면 연결을 끊습니다.</span>
+                <strong>연결 승인</strong>
+                <span>현진부동산과 통화 중 연결 요청을 확인한 뒤 승인해 주세요. 작업이 끝나면 연결을 종료하고 프로그램을 닫아 주세요.</span>
               </li>
             </ol>
           </div>
 
           <div class="remote-block">
-            <h3>자동으로 정리됩니다</h3>
+            <h3>안전한 원격지원</h3>
             <div class="remote-note">
               <ul>
-                <li>작업이 끝나고 <strong>연결이 끊긴 뒤 1시간</strong>이 지나면 손님 PC의 원격지원 프로그램과 비밀번호·설치 기록이 자동으로 삭제됩니다.</li>
-                <li>한 번도 연결하지 않았다면 <strong>실행 후 24시간</strong>이 지나면 자동으로 삭제됩니다.</li>
-                <li>바로 정리하려면 프로그램에서 [🗑️ 원격지원 지우기]를 누르면 됩니다.</li>
+                <li>원격지원은 고객님의 요청과 동의가 있을 때만 진행됩니다.</li>
+                <li>비밀번호와 금융정보를 공유하지 말고, 필요하지 않은 원격 연결은 승인하지 마세요.</li>
+                <li>공식 프로그램은 자동 삭제되지 않습니다. 지원이 끝나면 프로그램을 종료하고, 설치한 경우 필요에 따라 직접 제거하실 수 있습니다.</li>
               </ul>
-              <p>접수된 요청 기록은 마지막 접수 후 7일이 지나면 사라지고, 사장님 목록에는 최대 30건만 보관됩니다.</p>
             </div>
           </div>
 
@@ -256,7 +254,7 @@
             <a href="tel:01036641861">010-3664-1861</a>
             <small>현진 공인중개사사무소 · 전화로 안내받기를 원하시면 편하게 연락 주세요.</small>
           </div>
-          <p class="remote-safe">안내: 현진부동산은 전화·문자로 비밀번호나 결제 정보를 먼저 묻지 않습니다. 사장님이 직접 연결한 경우에만 원격지원이 진행됩니다.</p>
+          <p class="remote-safe">안내: 현진부동산은 전화·문자로 비밀번호나 결제 정보를 먼저 묻지 않습니다. 고객님이 직접 연결을 승인한 경우에만 원격지원이 진행됩니다.</p>
         </section>
 
         <!-- ============================ 사장님용 [최근 요청] ============================ -->
@@ -268,7 +266,7 @@
             </div>
             <button class="remote-toggle" id="owner-toggle" type="button" aria-expanded="false" aria-controls="owner-body">열기</button>
           </div>
-          <p class="remote-owner-desc">손님 PC에서 접수된 원격지원 요청이 최신순으로 표시됩니다. 사장님 비밀키(ADMIN_KEY)는 Cloudflare에만 저장되어 있고, 이 페이지에는 들어 있지 않습니다.</p>
+          <p class="remote-owner-desc">기존 자동 접수 기록이 최신순으로 표시됩니다. 공식 RustDesk 다운로드를 이용한 신규 요청은 전화로 접수합니다. 사장님 비밀키(ADMIN_KEY)는 Cloudflare에만 저장되어 있고, 이 페이지에는 들어 있지 않습니다.</p>
 
           <div class="remote-owner-body" id="owner-body" hidden>
             <form class="remote-key-form" id="key-form" autocomplete="off" novalidate>
@@ -307,45 +305,10 @@
       (function () {
         'use strict';
 
-        var TOOL_FILE = '현진부동산_원격지원_도구.bat.txt'; /* Firebase Hosting(Spark)은 .bat 업로드를 막아 .bat.txt 로 올리고, download 속성으로 .bat 이름을 붙인다 */
         var KEY_STORAGE = 'hyunjinRemoteAdminKey';
         var CONFIGURED = /^https:\/\//i.test(WORKER_URL) && WORKER_URL.indexOf('YOUR-WORKER') === -1;
 
         function $(id) { return document.getElementById(id); }
-
-        /* ------------------------------------------------------------ 손님용 다운로드 버튼 */
-        var downloadBtn = $('tool-download');
-        var downloadLabel = $('tool-download-label');
-        var pendingNotice = $('remote-pending');
-        var readyNote = $('remote-ready-note');
-
-        function setDownloadState(ready) {
-          if (ready) {
-            downloadBtn.href = encodeURI(TOOL_FILE);
-            downloadBtn.removeAttribute('aria-disabled');
-            downloadBtn.classList.remove('is-pending');
-            downloadLabel.textContent = '원격지원 프로그램 다운로드';
-            pendingNotice.hidden = true;
-            readyNote.hidden = false;
-          } else {
-            downloadBtn.href = '#remote-pending';
-            downloadBtn.setAttribute('aria-disabled', 'true');
-            downloadBtn.classList.add('is-pending');
-            downloadLabel.textContent = '원격지원 프로그램 준비 중';
-            pendingNotice.hidden = false;
-            readyNote.hidden = true;
-          }
-        }
-
-        downloadBtn.addEventListener('click', function (event) {
-          if (!CONFIGURED) {
-            event.preventDefault();
-            pendingNotice.hidden = false;
-            pendingNotice.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        });
-
-        setDownloadState(CONFIGURED);
 
         /* ------------------------------------------------------------ 사장님용 [최근 요청] */
         var ownerSection = $('owner');
