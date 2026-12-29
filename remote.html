@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f4">
+    <title>원격지원 | 현진부동산</title>
+    <meta name="description" content="현진부동산 원격지원 안내 페이지입니다. Windows PC용 원격지원 프로그램 다운로드와 사장님용 최근 요청 목록을 확인할 수 있습니다.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=home-20261214-3&amp;visit=4">
+    <script>
+      /* ==========================================================================
+         [설정] Cloudflare Worker 주소 (2026-12-29 배포 완료)
+         - Worker 주소를 바꿀 때는 아래 한 줄만 고치면 됩니다.
+         - ADMIN_KEY(사장님 비밀키)는 절대 이 파일에 적지 않습니다.
+           (Cloudflare Worker Secret 에만 저장하고, 사장님이 화면에서 직접 입력합니다.)
+         ========================================================================== */
+      const WORKER_URL = 'https://hyunjin-remote.jthans11.workers.dev';
+      /* ========================================================================== */
+    </script>
+    <script>
+      /* 주소창에 ?key=... 로 들어온 비밀키는 페이지가 그려지기 전에 최대한 빨리
+         주소에서 지우고 이 탭의 sessionStorage 에만 잠시 보관한다. */
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var key = params.get('key');
+          if (key) {
+            sessionStorage.setItem('hyunjinRemoteAdminKey', key);
+            window.__hyunjinRemoteArrivedWithKey = true;
+            params.delete('key');
+            var qs = params.toString();
+            var clean = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+            window.history.replaceState(null, '', clean);
+          }
+        } catch (err) { /* 저장소를 쓸 수 없으면 입력창으로 받는다 */ }
+      })();
+    </script>
+    <style>
+      /* ---------- 현진부동산 원격지원 페이지 전용 스타일 (remote.html) ---------- */
+      .remote-page { background: var(--paper); word-break: keep-all; overflow-wrap: anywhere; }
+      .remote-page .remote-header { background: var(--paper); }
+      .remote-header-nav { display: flex; align-items: center; gap: 18px; font-size: 13px; font-weight: 600; }
+      .remote-header-nav a { color: var(--ink); transition: color 180ms ease; }
+      .remote-header-nav a:hover { color: var(--green); }
+
+      .remote-hero { padding: clamp(34px, 6vw, 62px) 5.5% clamp(38px, 6vw, 64px); background: var(--green-dark); color: var(--white); text-align: center; }
+      .remote-hero .eyebrow { color: var(--lime); }
+      .remote-hero h1 { margin: 10px 0 14px; font-family: var(--serif); font-size: clamp(34px, 5vw, 52px); font-weight: 400; line-height: 1.25; }
+      .remote-hero .remote-lead { max-width: 640px; margin: 0 auto; color: rgb(255 255 255 / 82%); font-size: clamp(13px, 1.6vw, 15px); line-height: 1.85; }
+
+      .remote-main { display: grid; width: min(92%, 960px); margin: 0 auto; gap: clamp(18px, 3vw, 28px); padding: clamp(22px, 4vw, 44px) 0 68px; }
+      .remote-card { padding: clamp(20px, 3.6vw, 36px); border: 1px solid var(--line); border-radius: 18px; background: var(--white); box-shadow: 0 14px 34px rgb(24 35 30 / 5%); }
+      .remote-card h2 { margin: 6px 0 0; font-family: var(--serif); font-size: clamp(22px, 2.8vw, 28px); font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; }
+      .remote-card h3 { margin: 0 0 10px; color: var(--green-dark); font-size: 15px; font-weight: 700; }
+      .remote-desc { margin: 12px 0 0; color: var(--ink); font-size: 14px; line-height: 1.85; }
+      .remote-desc code, .remote-steps code, .remote-note code { padding: 1px 6px; border-radius: 5px; background: #eef2ec; color: var(--green-dark); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.92em; word-break: break-all; }
+
+      /* 사용 안내 / 준비 중 안내 */
+      .remote-ready-note { margin: 18px 0 0; padding: 13px 16px; border: 1px solid #a9cdb6; border-radius: 12px; background: #eef6f0; color: var(--green-dark); font-size: 13px; line-height: 1.75; }
+      .remote-ready-note strong { color: var(--green-dark); }
+      .remote-ready-note code { padding: 1px 6px; border-radius: 5px; background: var(--white); color: var(--green-dark); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.92em; word-break: break-all; }
+      .remote-ready-note[hidden] { display: none !important; }
+      .remote-pending { margin: 18px 0 0; padding: 14px 16px; border: 1px solid #e6c96b; border-radius: 12px; background: #fff8de; color: #5b4708; font-size: 13px; line-height: 1.75; }
+      .remote-pending[hidden] { display: none !important; }
+
+      /* 다운로드 버튼 */
+      .remote-download-row { margin: 20px 0 8px; }
+      .remote-download-btn { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border: 1px solid var(--green-dark); border-radius: 12px; background: var(--green); color: var(--white); text-decoration: none; transition: background 160ms ease, transform 160ms ease, opacity 160ms ease; }
+      .remote-download-btn:hover { background: var(--green-dark); }
+      .remote-download-btn:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+      .remote-download-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--lime); color: var(--green-dark); font-size: 20px; font-weight: 700; }
+      .remote-download-text { display: grid; gap: 3px; min-width: 0; }
+      .remote-download-text strong { font-size: 16px; font-weight: 700; line-height: 1.3; }
+      .remote-download-text small { color: rgb(255 255 255 / 80%); font-size: 12px; line-height: 1.4; }
+      .remote-download-btn.is-pending { border-color: var(--line); border-style: dashed; background: #f1f3ee; color: var(--muted); cursor: not-allowed; }
+      .remote-download-btn.is-pending:hover { background: #f1f3ee; }
+      .remote-download-btn.is-pending .remote-download-icon { background: #e1e6dd; color: var(--muted); }
+      .remote-download-btn.is-pending .remote-download-text small { color: var(--muted); }
+
+      /* 사용 순서 */
+      .remote-block { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
+      .remote-steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: remote-step; }
+      .remote-steps li { position: relative; display: grid; grid-template-columns: 34px 1fr; gap: 2px 14px; align-items: start; counter-increment: remote-step; }
+      .remote-steps li::before { content: counter(remote-step); display: grid; width: 30px; height: 30px; margin-top: 1px; place-items: center; border-radius: 50%; background: var(--green); color: var(--lime); font-size: 14px; font-weight: 700; }
+      .remote-steps li strong { color: var(--green-dark); font-size: 15px; line-height: 2; }
+      .remote-steps li span { grid-column: 2; color: var(--ink); font-size: 13.5px; line-height: 1.8; }
+
+      /* 자동 삭제 안내 */
+      .remote-note { padding: 18px 20px; border-left: 4px solid var(--green); border-radius: 0 12px 12px 0; background: #eef4ee; }
+      .remote-note ul { display: grid; gap: 8px; margin: 0; padding-left: 18px; color: var(--ink); font-size: 13.5px; line-height: 1.75; }
+      .remote-note p { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+      .remote-note strong { color: var(--green-dark); }
+
+      /* 전화 문의 */
+      .remote-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 22px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+      .remote-contact span { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+      .remote-contact a { color: var(--green-dark); font-size: clamp(22px, 3vw, 28px); font-weight: 700; letter-spacing: 0.01em; text-decoration: none; }
+      .remote-contact a:hover { color: var(--green); }
+      .remote-contact small { width: 100%; color: var(--muted); font-size: 12px; line-height: 1.6; }
+      .remote-safe { margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+      /* ---------- 사장님용 [최근 요청] ---------- */
+      .remote-owner { border-color: #cfd9cf; }
+      .remote-owner-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+      .remote-owner-desc { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+      .remote-toggle { flex: 0 0 auto; min-height: 38px; padding: 0 16px; border: 1px solid var(--green); border-radius: 999px; background: var(--white); color: var(--green); font-size: 13px; font-weight: 700; cursor: pointer; }
+      .remote-toggle:hover { background: #eaf3ec; }
+      .remote-owner-body { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+      .remote-owner-body[hidden] { display: none !important; }
+
+      .remote-key-form label { display: block; margin-bottom: 8px; color: var(--green-dark); font-size: 13px; font-weight: 700; }
+      .remote-key-row { display: flex; gap: 8px; }
+      .remote-key-row input { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 10px 14px; border: 1px solid #b9c6bc; border-radius: 10px; background: var(--white); color: var(--ink); font-size: 15px; }
+      .remote-key-row input:focus-visible { border-color: var(--green); outline: 2px solid var(--green); outline-offset: 1px; }
+      .remote-key-help { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+
+      .remote-btn { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; border: 1px solid #b9c6bc; border-radius: 10px; background: var(--white); color: var(--green-dark); font-size: 14px; font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; cursor: pointer; }
+      .remote-btn:hover { background: #f1f5f0; }
+      .remote-btn:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+      .remote-btn[disabled] { opacity: 0.55; cursor: wait; }
+      .remote-btn-primary { border-color: var(--green); background: var(--green); color: var(--white); }
+      .remote-btn-primary:hover { background: var(--green-dark); }
+      .remote-btn-danger { border-color: #e7bcb4; color: #a13420; }
+      .remote-btn-danger:hover { background: #fdf1ee; }
+      .remote-btn-quiet { border-color: var(--line); color: var(--muted); font-weight: 600; }
+
+      .remote-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; padding: 10px 14px; border-radius: 10px; background: var(--paper); }
+      .remote-toolbar[hidden] { display: none !important; }
+      .remote-status { margin: 0; color: var(--green-dark); font-size: 13px; font-weight: 600; }
+      .remote-toolbar-actions { display: flex; gap: 8px; }
+      .remote-toolbar-actions .remote-btn { min-height: 38px; padding: 0 13px; font-size: 13px; }
+
+      .remote-alert { margin: 16px 0 0; padding: 12px 14px; border: 1px solid #e7bcb4; border-radius: 10px; background: #fdf1ee; color: #8c2c1b; font-size: 13px; line-height: 1.7; }
+      .remote-alert[hidden] { display: none !important; }
+      .remote-empty { margin: 16px 0 0; padding: 26px 14px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; text-align: center; }
+      .remote-empty[hidden] { display: none !important; }
+
+      .remote-requests { display: grid; gap: 14px; margin: 16px 0 0; padding: 0; list-style: none; }
+      .request-card { padding: 16px 18px; border: 1px solid #cbd8cd; border-radius: 14px; background: #fbfcf9; }
+      .request-card.is-new { border-color: var(--green); box-shadow: 0 0 0 2px rgb(36 86 64 / 12%); }
+      .request-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+      .request-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+      .request-name { color: var(--green-dark); font-size: 17px; font-weight: 700; }
+      .request-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; background: #e6f1e9; color: var(--green); font-size: 11px; font-weight: 700; }
+      .request-time { color: var(--muted); font-size: 12px; }
+      .request-fields { display: grid; gap: 0; margin: 10px 0 0; border-top: 1px solid var(--line); }
+      .request-fields > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+      .request-fields dt { color: var(--muted); font-size: 12px; font-weight: 600; }
+      .request-fields dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; margin: 0; color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+      .request-fields code { padding: 3px 8px; border-radius: 6px; background: var(--white); border: 1px solid var(--line); color: var(--green-dark); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
+      .request-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .request-actions .remote-btn-primary { flex: 1 1 130px; }
+      .remote-owner-foot { margin: 16px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+      .remote-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 22px; padding: 22px max(5.5vw, calc((100vw - 1440px) / 2)); border-top: 1px solid var(--line); }
+      .remote-footer p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+
+      @media (max-width: 600px) {
+        .remote-header-nav { gap: 12px; font-size: 12px; }
+        .remote-main { width: 92%; padding-bottom: 46px; }
+        .remote-download-btn { padding: 14px 16px; gap: 12px; }
+        .remote-download-icon { width: 38px; height: 38px; font-size: 18px; }
+        .remote-download-text strong { font-size: 15px; }
+        .remote-key-row { flex-direction: column; }
+        .remote-key-row .remote-btn { width: 100%; }
+        .remote-steps li { grid-template-columns: 30px 1fr; gap: 2px 10px; }
+        .request-fields > div { grid-template-columns: 74px minmax(0, 1fr); gap: 8px; }
+        .request-card { padding: 14px 14px; }
+        .request-actions .remote-btn { flex: 1 1 auto; min-height: 44px; padding: 0 10px; font-size: 13px; }
+        .remote-toggle { min-height: 36px; padding: 0 13px; font-size: 12px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .remote-download-btn { transition: none; }
+      }
+    </style>
+  </head>
+  <body class="remote-page">
+    <a class="skip-link" href="#remote-main">본문으로 건너뛰기</a>
+
+    <header class="site-header remote-header">
+      <a class="wordmark" href="index.html" aria-label="현진부동산 홈">
+        <img class="brand-logo brand-logo-header" src="hyunjin-logo.png" alt="">
+        <span>현진부동산</span>
+      </a>
+      <nav class="remote-header-nav" aria-label="페이지 이동">
+        <a href="index.html">홈</a>
+        <a href="index.html#contact">상담 문의</a>
+      </nav>
+    </header>
+
+    <main id="remote-main">
+      <section class="remote-hero" aria-labelledby="remote-title">
+        <p class="eyebrow">HYUNJIN REMOTE SUPPORT</p>
+        <h1 id="remote-title">원격지원</h1>
+        <p class="remote-lead">컴퓨터가 갑자기 안 되거나 설정이 필요할 때, 전화로 안내받으면서 현진부동산이 직접 원격으로 도와드립니다.</p>
+      </section>
+
+      <div class="remote-main">
+        <!-- ============================ 손님용 안내 ============================ -->
+        <section class="remote-card remote-guest" aria-labelledby="guest-title">
+          <p class="eyebrow">FOR VISITORS</p>
+          <h2 id="guest-title">🙋 손님용 · 원격지원 받기</h2>
+          <p class="remote-desc">Windows 10/11 PC에서 아래 프로그램을 받아 실행해 주세요. 실행하면 원격지원 프로그램(RustDesk)이 자동으로 설치되고, 사장님 화면에 도움 요청이 접수됩니다.</p>
+
+          <p class="remote-ready-note" id="remote-ready-note"><strong>✅ 지금 바로 사용하실 수 있습니다.</strong> Windows 10/11 PC 전용 프로그램입니다. 아래 버튼으로 <code>현진부동산_원격지원_도구.bat</code> 파일을 받아 실행해 주세요. 휴대폰·태블릿·맥에서는 실행되지 않습니다.</p>
+          <p class="remote-pending" id="remote-pending" role="status" hidden>⏳ 지금은 원격지원 서버 연결을 준비하고 있습니다. 준비가 끝나면 이 버튼으로 프로그램을 받으실 수 있습니다. 급하시면 아래 전화번호로 연락 주세요.</p>
+
+          <div class="remote-download-row">
+            <a class="remote-download-btn" id="tool-download" href="현진부동산_원격지원_도구.bat" download="현진부동산_원격지원_도구.bat">
+              <span class="remote-download-icon" aria-hidden="true">⬇</span>
+              <span class="remote-download-text">
+                <strong id="tool-download-label">원격지원 프로그램 다운로드</strong>
+                <small>현진부동산_원격지원_도구.bat · Windows 10/11 PC 전용 (휴대폰·맥 불가)</small>
+              </span>
+            </a>
+          </div>
+
+          <div class="remote-block">
+            <h3>이렇게 사용하세요</h3>
+            <ol class="remote-steps">
+              <li>
+                <strong>프로그램 받아 실행</strong>
+                <span>위 [원격지원 프로그램 다운로드] 버튼으로 <code>현진부동산_원격지원_도구.bat</code> 파일을 받아 두 번 눌러 실행합니다. Windows가 "관리자 권한으로 실행"을 물으면 [예]를 눌러 주세요.</span>
+              </li>
+              <li>
+                <strong>원격지원 받기</strong>
+                <span>프로그램에서 [🙋 원격지원 받기 (자동 연결)] 버튼을 누르고 1~2분 기다립니다. RustDesk 설치와 연결 준비가 끝나면 사장님께 요청이 자동으로 전달됩니다.</span>
+              </li>
+              <li>
+                <strong>사장님 연결</strong>
+                <span>사장님이 [최근 요청]에서 [연결] 버튼을 누르면 바로 도와드릴 수 있습니다. 전화 주시면 더 빠릅니다. 작업이 끝나면 연결을 끊습니다.</span>
+              </li>
+            </ol>
+          </div>
+
+          <div class="remote-block">
+            <h3>자동으로 정리됩니다</h3>
+            <div class="remote-note">
+              <ul>
+                <li>작업이 끝나고 <strong>연결이 끊긴 뒤 1시간</strong>이 지나면 손님 PC의 원격지원 프로그램과 비밀번호·설치 기록이 자동으로 삭제됩니다.</li>
+                <li>한 번도 연결하지 않았다면 <strong>실행 후 24시간</strong>이 지나면 자동으로 삭제됩니다.</li>
+                <li>바로 정리하려면 프로그램에서 [🗑️ 원격지원 지우기]를 누르면 됩니다.</li>
+              </ul>
+              <p>접수된 요청 기록은 마지막 접수 후 7일이 지나면 사라지고, 사장님 목록에는 최대 30건만 보관됩니다.</p>
+            </div>
+          </div>
+
+          <div class="remote-contact">
+            <span>전화 문의</span>
+            <a href="tel:01036641861">010-3664-1861</a>
+            <small>현진 공인중개사사무소 · 전화로 안내받기를 원하시면 편하게 연락 주세요.</small>
+          </div>
+          <p class="remote-safe">안내: 현진부동산은 전화·문자로 비밀번호나 결제 정보를 먼저 묻지 않습니다. 사장님이 직접 연결한 경우에만 원격지원이 진행됩니다.</p>
+        </section>
+
+        <!-- ============================ 사장님용 [최근 요청] ============================ -->
+        <section class="remote-card remote-owner" id="owner" aria-labelledby="owner-title">
+          <div class="remote-owner-head">
+            <div>
+              <p class="eyebrow">FOR OWNER</p>
+              <h2 id="owner-title">🔑 사장님용 · 최근 요청</h2>
+            </div>
+            <button class="remote-toggle" id="owner-toggle" type="button" aria-expanded="false" aria-controls="owner-body">열기</button>
+          </div>
+          <p class="remote-owner-desc">손님 PC에서 접수된 원격지원 요청이 최신순으로 표시됩니다. 사장님 비밀키(ADMIN_KEY)는 Cloudflare에만 저장되어 있고, 이 페이지에는 들어 있지 않습니다.</p>
+
+          <div class="remote-owner-body" id="owner-body" hidden>
+            <form class="remote-key-form" id="key-form" autocomplete="off" novalidate>
+              <label for="admin-key">사장님 비밀키 (ADMIN_KEY)</label>
+              <div class="remote-key-row">
+                <input id="admin-key" name="admin-key" type="password" placeholder="Cloudflare Worker에 저장한 ADMIN_KEY 입력" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                <button type="submit" class="remote-btn remote-btn-primary" id="load-btn">목록 불러오기</button>
+              </div>
+              <p class="remote-key-help">입력한 비밀키는 이 브라우저 탭의 기억(sessionStorage)에만 잠시 보관되며, 탭을 닫거나 [키 지우기]를 누르면 사라집니다. 주소 뒤에 <code>?key=…</code>를 붙여 들어오면 바로 불러오고 주소창에서는 지웁니다.</p>
+            </form>
+
+            <div class="remote-toolbar" id="owner-toolbar" hidden>
+              <p class="remote-status" id="owner-status" role="status" aria-live="polite"></p>
+              <div class="remote-toolbar-actions">
+                <button type="button" class="remote-btn" id="refresh-btn">새로고침</button>
+                <button type="button" class="remote-btn remote-btn-quiet" id="logout-btn">키 지우기</button>
+              </div>
+            </div>
+
+            <p class="remote-alert" id="owner-alert" role="alert" hidden></p>
+            <ul class="remote-requests" id="request-list" aria-live="polite"></ul>
+            <p class="remote-empty" id="owner-empty" hidden>아직 접수된 원격지원 요청이 없습니다.</p>
+            <p class="remote-owner-foot">연결이 자동으로 되지 않으면 [비밀번호 복사]를 누른 뒤 RustDesk에 접속 ID와 비밀번호를 붙여넣으세요. 카드를 지워도 손님 PC의 프로그램은 그대로 남습니다.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="remote-footer">
+      <a class="wordmark footer-wordmark" href="index.html"><img class="brand-logo brand-logo-footer" src="hyunjin-logo.png" alt=""><span>현진부동산</span></a>
+      <p>현진 공인중개사사무소 · 경기도 시흥시 신천로 100번길 36 (신천동 782) · 010-3664-1861</p>
+      <span class="copyright">© 2026 현진 공인중개사사무소</span>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var TOOL_FILE = '현진부동산_원격지원_도구.bat';
+        var KEY_STORAGE = 'hyunjinRemoteAdminKey';
+        var CONFIGURED = /^https:\/\//i.test(WORKER_URL) && WORKER_URL.indexOf('YOUR-WORKER') === -1;
+
+        function $(id) { return document.getElementById(id); }
+
+        /* ------------------------------------------------------------ 손님용 다운로드 버튼 */
+        var downloadBtn = $('tool-download');
+        var downloadLabel = $('tool-download-label');
+        var pendingNotice = $('remote-pending');
+        var readyNote = $('remote-ready-note');
+
+        function setDownloadState(ready) {
+          if (ready) {
+            downloadBtn.href = encodeURI(TOOL_FILE);
+            downloadBtn.removeAttribute('aria-disabled');
+            downloadBtn.classList.remove('is-pending');
+            downloadLabel.textContent = '원격지원 프로그램 다운로드';
+            pendingNotice.hidden = true;
+            readyNote.hidden = false;
+          } else {
+            downloadBtn.href = '#remote-pending';
+            downloadBtn.setAttribute('aria-disabled', 'true');
+            downloadBtn.classList.add('is-pending');
+            downloadLabel.textContent = '원격지원 프로그램 준비 중';
+            pendingNotice.hidden = false;
+            readyNote.hidden = true;
+          }
+        }
+
+        downloadBtn.addEventListener('click', function (event) {
+          if (!CONFIGURED) {
+            event.preventDefault();
+            pendingNotice.hidden = false;
+            pendingNotice.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+
+        setDownloadState(CONFIGURED);
+
+        /* ------------------------------------------------------------ 사장님용 [최근 요청] */
+        var ownerSection = $('owner');
+        var ownerToggle = $('owner-toggle');
+        var ownerBody = $('owner-body');
+        var keyForm = $('key-form');
+        var keyInput = $('admin-key');
+        var loadBtn = $('load-btn');
+        var toolbar = $('owner-toolbar');
+        var statusEl = $('owner-status');
+        var alertEl = $('owner-alert');
+        var listEl = $('request-list');
+        var emptyEl = $('owner-empty');
+        var refreshBtn = $('refresh-btn');
+        var logoutBtn = $('logout-btn');
+
+        var adminKey = '';
+        var items = [];
+        var loading = false;
+        var hasLoadedOnce = false;
+
+        function setOpen(open) {
+          ownerBody.hidden = !open;
+          ownerToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          ownerToggle.textContent = open ? '접기' : '열기';
+        }
+
+        function isOpen() { return !ownerBody.hidden; }
+
+        function showAlert(message) {
+          if (!message) {
+            alertEl.hidden = true;
+            alertEl.textContent = '';
+            return;
+          }
+          alertEl.textContent = message;
+          alertEl.hidden = false;
+        }
+
+        function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+        function formatDateTime(ms) {
+          var d = new Date(Number(ms));
+          if (!ms || isNaN(d.getTime())) return '–';
+          return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+        }
+
+        function formatRelative(ms) {
+          var diff = Date.now() - Number(ms);
+          if (!ms || isNaN(diff)) return '';
+          if (diff < 0) diff = 0;
+          var min = Math.floor(diff / 60000);
+          if (min < 1) return '방금 전';
+          if (min < 60) return min + '분 전';
+          var hour = Math.floor(min / 60);
+          if (hour < 24) return hour + '시간 전';
+          var day = Math.floor(hour / 24);
+          if (day < 7) return day + '일 전';
+          return formatDateTime(ms).slice(5, 10);
+        }
+
+        function cleanId(raw) {
+          var s = String(raw == null ? '' : raw).replace(/\s+/g, '');
+          return /^\d{5,15}$/.test(s) ? s : '';
+        }
+
+        function cleanPassword(raw) {
+          var s = String(raw == null ? '' : raw).trim();
+          return /^[A-Za-z0-9]{6,32}$/.test(s) ? s : '';
+        }
+
+        function copyText(text) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
+          }
+          return Promise.resolve(legacyCopy(text));
+        }
+
+        function legacyCopy(text) {
+          var area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.top = '-1000px';
+          area.style.left = '-1000px';
+          document.body.appendChild(area);
+          area.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+          document.body.removeChild(area);
+          return ok;
+        }
+
+        function modeLabel(mode) {
+          return mode === 'portable' ? '무설치' : '자동 설치';
+        }
+
+        function fieldRow(label, valueNode) {
+          var row = document.createElement('div');
+          var dt = document.createElement('dt');
+          dt.textContent = label;
+          var dd = document.createElement('dd');
+          if (typeof valueNode === 'string') dd.textContent = valueNode || '–';
+          else dd.appendChild(valueNode);
+          row.appendChild(dt);
+          row.appendChild(dd);
+          return row;
+        }
+
+        function buildCard(item, isNew) {
+          var id = cleanId(item.id);
+          var password = cleanPassword(item.password);
+          var name = String(item.customerName || '').trim() || '이름 없음';
+          var pcName = String(item.pcName || '').trim();
+          var note = String(item.note || '').trim();
+
+          var li = document.createElement('li');
+          li.className = 'request-card' + (isNew ? ' is-new' : '');
+          li.setAttribute('data-id', id || String(item.id || ''));
+
+          var top = document.createElement('div');
+          top.className = 'request-top';
+
+          var who = document.createElement('div');
+          who.className = 'request-who';
+          var nameEl = document.createElement('strong');
+          nameEl.className = 'request-name';
+          nameEl.textContent = name;
+          who.appendChild(nameEl);
+          var tag = document.createElement('span');
+          tag.className = 'request-tag';
+          tag.textContent = modeLabel(item.mode);
+          who.appendChild(tag);
+
+          var timeEl = document.createElement('span');
+          timeEl.className = 'request-time';
+          timeEl.textContent = '접수 ' + formatRelative(item.at) + ' · ' + formatDateTime(item.at);
+
+          top.appendChild(who);
+          top.appendChild(timeEl);
+          li.appendChild(top);
+
+          var fields = document.createElement('dl');
+          fields.className = 'request-fields';
+
+          fields.appendChild(fieldRow('PC명', pcName || '–'));
+          if (note) fields.appendChild(fieldRow('메모', note));
+
+          var idCode = document.createElement('code');
+          idCode.textContent = id || String(item.id || '–');
+          fields.appendChild(fieldRow('접속 ID', idCode));
+
+          var pwWrap = document.createElement('span');
+          pwWrap.style.display = 'inline-flex';
+          pwWrap.style.flexWrap = 'wrap';
+          pwWrap.style.alignItems = 'center';
+          pwWrap.style.gap = '6px 10px';
+          var pwCode = document.createElement('code');
+          pwCode.textContent = password || String(item.password || '–');
+          pwWrap.appendChild(pwCode);
+          if (password) {
+            var copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'remote-btn';
+            copyBtn.style.minHeight = '34px';
+            copyBtn.style.padding = '0 11px';
+            copyBtn.style.fontSize = '12px';
+            copyBtn.textContent = '비밀번호 복사';
+            copyBtn.setAttribute('data-action', 'copy');
+            copyBtn.addEventListener('click', function () {
+              copyText(password).then(function (ok) {
+                if (ok === false) {
+                  statusEl.textContent = '복사하지 못했습니다. 비밀번호를 길게 눌러 직접 선택해 복사해 주세요.';
+                  return;
+                }
+                copyBtn.textContent = '복사됨 ✓';
+                window.setTimeout(function () { copyBtn.textContent = '비밀번호 복사'; }, 1600);
+              });
+            });
+            pwWrap.appendChild(copyBtn);
+          }
+          fields.appendChild(fieldRow('고정 비밀번호', pwWrap));
+
+          li.appendChild(fields);
+
+          var actions = document.createElement('div');
+          actions.className = 'request-actions';
+
+          if (id && password) {
+            var connect = document.createElement('a');
+            connect.className = 'remote-btn remote-btn-primary';
+            connect.href = 'rustdesk://connection/new/' + encodeURIComponent(id) + '?password=' + encodeURIComponent(password);
+            connect.textContent = '연결 (RustDesk)';
+            connect.title = '이 요청의 PC로 RustDesk 연결을 시작합니다';
+            actions.appendChild(connect);
+          }
+
+          if (id) {
+            var del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'remote-btn remote-btn-danger';
+            del.textContent = '삭제';
+            del.setAttribute('data-action', 'delete');
+            del.addEventListener('click', function () { deleteItem(id, name, del); });
+            actions.appendChild(del);
+          }
+
+          li.appendChild(actions);
+          return li;
+        }
+
+        function renderList(newIds) {
+          listEl.textContent = '';
+          items.forEach(function (item) {
+            listEl.appendChild(buildCard(item, newIds && newIds[String(item.id)]));
+          });
+          emptyEl.hidden = items.length !== 0;
+        }
+
+        function setLoading(on) {
+          loading = on;
+          loadBtn.disabled = on;
+          refreshBtn.disabled = on;
+          loadBtn.textContent = on ? '불러오는 중…' : '목록 불러오기';
+        }
+
+        function workerBase() { return WORKER_URL.replace(/\/+$/, ''); }
+
+        function handleFailure(res, body) {
+          var code = body && body.code;
+          if (res.status === 403 || code === 'forbidden') {
+            showAlert('비밀키가 맞지 않습니다. Cloudflare Worker에 저장한 ADMIN_KEY 값을 확인해 주세요.');
+            return;
+          }
+          if (code === 'kv') {
+            showAlert('Worker에 KV 저장소(REMOTE_KV)가 연결되지 않았습니다. Cloudflare 설정을 확인해 주세요.');
+            return;
+          }
+          showAlert('목록을 불러오지 못했습니다. (HTTP ' + res.status + (code ? ' · ' + code : '') + ') 잠시 뒤 다시 시도해 주세요.');
+        }
+
+        function loadList(options) {
+          options = options || {};
+          if (loading) return;
+          if (!CONFIGURED) {
+            setOpen(true);
+            showAlert('Worker 주소가 아직 설정되지 않았습니다. Cloudflare Worker를 배포한 뒤 remote.html 맨 위의 WORKER_URL 한 줄을 실제 주소로 바꿔 주세요.');
+            return;
+          }
+          var key = String(keyInput.value || adminKey || '').trim();
+          if (!key) {
+            setOpen(true);
+            showAlert('사장님 비밀키(ADMIN_KEY)를 입력해 주세요.');
+            keyInput.focus();
+            return;
+          }
+
+          showAlert('');
+          setLoading(true);
+          if (!options.silent) statusEl.textContent = '목록을 불러오는 중…';
+
+          fetch(workerBase() + '/list', {
+            method: 'GET',
+            headers: { 'X-Admin-Key': key },
+            cache: 'no-store'
+          }).then(function (res) {
+            return res.json().catch(function () { return null; }).then(function (body) {
+              return { res: res, body: body };
+            });
+          }).then(function (result) {
+            setLoading(false);
+            var res = result.res;
+            var body = result.body;
+            if (!res.ok || !body || body.ok !== true) {
+              if (res.status === 403 || (body && body.code === 'forbidden')) {
+                sessionStorage.removeItem(KEY_STORAGE);
+                adminKey = '';
+              }
+              handleFailure(res, body);
+              return;
+            }
+            adminKey = key;
+            try { sessionStorage.setItem(KEY_STORAGE, key); } catch (err) { /* 무시 */ }
+
+            var prevIds = {};
+            items.forEach(function (it) { prevIds[String(it.id)] = true; });
+
+            var list = Array.isArray(body.items) ? body.items.slice() : [];
+            list.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
+            items = list;
+
+            var newIds = {};
+            if (hasLoadedOnce) {
+              items.forEach(function (it) {
+                if (!prevIds[String(it.id)] && it.id) newIds[String(it.id)] = true;
+              });
+            }
+            hasLoadedOnce = true;
+            renderList(newIds);
+
+            toolbar.hidden = false;
+            var stamp = new Date();
+            statusEl.textContent = '최근 요청 ' + items.length + '건 · ' + pad2(stamp.getHours()) + ':' + pad2(stamp.getMinutes()) + ':' + pad2(stamp.getSeconds()) + ' 확인';
+          }).catch(function () {
+            setLoading(false);
+            showAlert('서버에 연결하지 못했습니다. 인터넷 연결과 Worker 주소(' + workerBase() + ')를 확인해 주세요.');
+          });
+        }
+
+        function deleteItem(id, name, button) {
+          if (!adminKey && keyInput.value) adminKey = String(keyInput.value).trim();
+          if (!adminKey) { showAlert('먼저 비밀키를 입력해 주세요.'); return; }
+          var ok = window.confirm('"' + name + '" (접속 ID ' + id + ') 요청 카드를 목록에서 지울까요?\n\n요청 기록만 지워지며 손님 PC의 프로그램은 그대로입니다.');
+          if (!ok) return;
+
+          button.disabled = true;
+          showAlert('');
+
+          fetch(workerBase() + '/delete', {
+            method: 'POST',
+            headers: { 'X-Admin-Key': adminKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id }),
+            cache: 'no-store'
+          }).then(function (res) {
+            return res.json().catch(function () { return null; }).then(function (body) {
+              return { res: res, body: body };
+            });
+          }).then(function (result) {
+            var res = result.res;
+            var body = result.body;
+            button.disabled = false;
+            if (!res.ok || !body || body.ok !== true) {
+              handleFailure(res, body);
+              return;
+            }
+            items = items.filter(function (it) { return String(it.id) !== String(id); });
+            renderList(null);
+            statusEl.textContent = '요청 카드 1건을 지웠습니다 · 남은 요청 ' + items.length + '건' + (body.deleted === false ? ' (이미 만료된 요청이었습니다)' : '');
+          }).catch(function () {
+            button.disabled = false;
+            showAlert('삭제 요청을 보내지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요.');
+          });
+        }
+
+        ownerToggle.addEventListener('click', function () {
+          var next = !isOpen();
+          setOpen(next);
+          if (next && !adminKey && !keyInput.value) keyInput.focus();
+        });
+
+        keyForm.addEventListener('submit', function (event) {
+          event.preventDefault();
+          loadList({ silent: false });
+        });
+
+        refreshBtn.addEventListener('click', function () { loadList({ silent: true }); });
+
+        logoutBtn.addEventListener('click', function () {
+          try { sessionStorage.removeItem(KEY_STORAGE); } catch (err) { /* 무시 */ }
+          adminKey = '';
+          keyInput.value = '';
+          items = [];
+          listEl.textContent = '';
+          emptyEl.hidden = true;
+          toolbar.hidden = true;
+          showAlert('');
+          statusEl.textContent = '';
+          keyInput.focus();
+        });
+
+        /* 탭으로 돌아오면 목록을 조용히 새로고침 */
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible' && isOpen() && adminKey && !loading) loadList({ silent: true });
+        });
+
+        /* ------------------------------------------------------------ 첫 진입 처리 */
+        function init() {
+          var params = new URLSearchParams(window.location.search);
+          var ownerRequested = params.get('owner') === '1' || window.location.hash === '#owner' || !!window.__hyunjinRemoteArrivedWithKey;
+          var storedKey = '';
+          try { storedKey = sessionStorage.getItem(KEY_STORAGE) || ''; } catch (err) { storedKey = ''; }
+
+          if (storedKey) {
+            adminKey = storedKey;
+            keyInput.value = storedKey;
+          }
+
+          if (ownerRequested || storedKey) {
+            setOpen(true);
+          }
+
+          if (adminKey) {
+            loadList({ silent: true });
+          } else if (ownerRequested) {
+            keyInput.focus();
+          }
+        }
+
+        init();
+      })();
+    </script>
+  </body>
+</html>
