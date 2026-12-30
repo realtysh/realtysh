@@ -1,6 +1,8 @@
 name: Auto SEO and Firebase Deploy
 
 on:
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       refresh_seo:
@@ -13,6 +15,11 @@ on:
     # 홈페이지 파일 변경은 기존 검색 파일을 재사용하여 Firebase Hosting에 배포.
     # main을 홈페이지의 기준본(source of truth)으로 유지해야 예약 실행이 구버전을 덮어쓰지 않습니다.
     paths:
+      - 'news.html'
+      - 'news.js'
+      - 'news.css'
+      - '.github/scripts/news-seo.js'
+      - '.github/scripts/stage-hosting.js'
       - 'index.html'
       - 'script.js'
       - 'visit-analytics.js'
@@ -39,7 +46,7 @@ permissions:
 
 concurrency:
   group: auto-seo-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
@@ -99,7 +106,13 @@ jobs:
             fi
           done
 
+      - name: Check public news revision
+        id: news
+        if: github.event_name == 'schedule'
+        run: node .github/scripts/news-seo.js
+
       - name: Create Firebase service account file
+        if: github.event_name != 'schedule' || steps.news.outputs.changed == 'true'
         shell: bash
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -147,6 +160,7 @@ jobs:
           fi
 
       - name: Deploy Firebase Hosting
+        if: github.event_name != 'schedule' || steps.news.outputs.changed == 'true'
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
         shell: bash

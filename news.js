@@ -11,7 +11,23 @@ const newsEditor=document.querySelector('#news-rich-editor');
 const newsEditId=document.querySelector('#news-edit-id');
 const newsSaveButton=document.querySelector('#news-save-button');
 let neighborhoodNews=[];
-let selectedNewsId=new URLSearchParams(location.search).get('id');
+function newsIdFromUrl(){return location.pathname.match(/\/news-([\w-]+)\.html$/)?.[1]||new URLSearchParams(location.search).get('id')}
+const newsPath=id=>'news-'+encodeURIComponent(id)+'.html';
+let newsReady=false;
+function newsMeta(item){
+ document.title=item?item.title+' | 현진부동산':'시흥 우리동네 소식 | 현진부동산';
+ const url='https://realtysh.com/'+(item?newsPath(item.id):'news.html');
+ const desc=item?Array.from((item.content||'').replace(/\s+/g,' ')).slice(0,155).join(''):'시흥 신천동과 인근 지역의 부동산 및 지역 소식';
+ document.querySelector('meta[name=description]').content=desc;
+ const canonical=document.querySelector('link[rel=canonical]');
+ if(canonical)canonical.href=url;
+ for(const [k,v] of Object.entries({title:document.title,url,description:desc,type:item?'article':'website'})){
+ const tag=document.querySelector('meta[property="og:'+k+'"]');if(tag)tag.content=v;
+ }
+ const data=document.querySelector('script[type="application/ld+json"]');
+ if(data&&JSON.parse(data.textContent).mainEntityOfPage!==url)data.remove();
+}
+let selectedNewsId=newsIdFromUrl();
 let newsCommentUnsubscribe=null;
 const newsCollection=()=>database.collection('neighborhoodNews');
 const newsDate=v=>{try{return v?.toDate?.().toLocaleDateString('ko-KR')||''}catch{return ''}};
@@ -76,10 +92,11 @@ document.querySelector('#news-image-file')?.addEventListener('change',async e=>{
  }catch(err){console.error(err);alert('사진을 넣지 못했습니다.')}finally{e.target.value=''}
 });
 function renderNeighborhoodNews(){
- if(!newsList)return;
+ if(!newsList||!newsReady)return;
  if(newsCommentUnsubscribe){newsCommentUnsubscribe();newsCommentUnsubscribe=null}
  newsList.replaceChildren();
  if(selectedNewsId){const item=neighborhoodNews.find(n=>n.id===selectedNewsId);if(!item){selectedNewsId=null;return renderNeighborhoodNews()}
+  newsMeta(item);
   const back=newsNode('button','news-back','← 목록으로');back.type='button';back.addEventListener('click',()=>{selectedNewsId=null;history.pushState({},'', 'news.html');resetNewsEditor();renderNeighborhoodNews();window.scrollTo({top:0,behavior:'instant'})});newsList.append(back);
   const article=newsNode('article','news-item');article.append(newsNode('h3','news-detail-title',item.title),newsNode('time','',newsDate(item.createdAt)));
   const body=newsNode('div','news-content');if(item.html)body.innerHTML=safeNewsHtml(item.html);else {body.textContent=item.content||'';body.style.whiteSpace='pre-wrap'}article.append(body);
@@ -89,8 +106,9 @@ function renderNeighborhoodNews(){
   void refreshComments();
   const form=newsNode('form','news-comment-form');const input=document.createElement('input');input.required=true;input.maxLength=500;input.placeholder='댓글을 입력하세요';const submit=newsNode('button','','댓글 등록');submit.type='submit';form.append(input,submit);form.addEventListener('submit',async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;submit.disabled=true;try{await newsCollection().doc(item.id).collection('comments').add({message,createdAt:firebase.firestore.FieldValue.serverTimestamp()});input.value=''; newsCommentCache.delete(item.id); void refreshComments()}catch(err){console.error(err);alert('댓글을 등록하지 못했습니다.')}finally{submit.disabled=false}});comments.append(form);article.append(comments);newsList.append(article);return;
  }
+ newsMeta(null);
  if(!neighborhoodNews.length){newsList.append(newsNode('p','news-empty','등록된 우리동네 소식이 없습니다.'));return}
- for(const item of neighborhoodNews){const button=newsNode('button','news-list-row');button.type='button';const title=newsNode('strong','',item.title);const date=newsNode('time','',newsDate(item.createdAt));const arrow=newsNode('span','','›');button.append(title,date,arrow);button.addEventListener('click',()=>{selectedNewsId=item.id;history.pushState({},'', 'news.html?id='+encodeURIComponent(item.id));resetNewsEditor();renderNeighborhoodNews();window.scrollTo({top:0,behavior:'instant'})});newsList.append(button)}
+ for(const item of neighborhoodNews){const button=newsNode('a','news-list-row');button.href='news.html?id='+encodeURIComponent(item.id);const title=newsNode('strong','',item.title);const date=newsNode('time','',newsDate(item.createdAt));const arrow=newsNode('span','','›');button.append(title,date,arrow);button.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();selectedNewsId=item.id;history.pushState({},'', 'news.html?id='+encodeURIComponent(item.id));resetNewsEditor();renderNeighborhoodNews();window.scrollTo({top:0,behavior:'instant'})});newsList.append(button)}
 }
 const newsCommentCache = new Map();
 function readNewsComments(id,list) {
@@ -104,13 +122,13 @@ function readNewsComments(id,list) {
   return hit.promise.then(snap=>{list.replaceChildren(...snap.docs.map(d=>newsNode('p','',d.data().message)));if(!snap.size)list.textContent='첫 댓글을 남겨보세요.'},()=>{if(newsCommentCache.get(id)===hit)newsCommentCache.delete(id);list.textContent='댓글을 불러오지 못했습니다.'});
 }
 function newsCollectionComments(id){return newsCollection().doc(id).collection('comments')}
-function connectNeighborhoodNews(){if(!database)return;newsCollection().orderBy('createdAt','desc').get().then(snap=>{neighborhoodNews=snap.docs.map(d=>({id:d.id,...d.data()}));renderNeighborhoodNews()},err=>{console.error(err);newsList.textContent='우리동네 소식을 불러오지 못했습니다.'})}
+function connectNeighborhoodNews(){if(!database)return;newsCollection().orderBy('createdAt','desc').get().then(snap=>{newsReady=true;neighborhoodNews=snap.docs.map(d=>({...d.data(),id:d.id})).filter(n=>isAdmin||(!n.hidden&&!n.deleted&&!n.draft&&!n.isDeleted&&!n.isHidden&&n.isPublic!==false&&n.published!==false&&[n.status,n.visibility].every(v=>v==null||['published','public','공개'].includes(v))));renderNeighborhoodNews()},err=>{console.error(err);if(!newsList.querySelector('article,a'))newsList.textContent='우리동네 소식을 불러오지 못했습니다.'})}
 newsForm?.addEventListener('submit',async e=>{e.preventDefault();if(!database||!isAdmin)return;const title=newsForm.elements.title.value.trim();const html=safeNewsHtml(newsEditor.innerHTML);const content=newsEditor.innerText.trim();if(!title||!content){newsStatus.textContent='제목과 내용을 입력해 주세요.';return}if(new Blob([html]).size>850000){newsStatus.textContent='사진 용량이 너무 큽니다. 사진 수를 줄여 주세요.';return}
  newsSaveButton.disabled=true;newsStatus.textContent='저장 중입니다.';
  try{const now=firebase.firestore.FieldValue.serverTimestamp();if(newsEditId.value){await newsCollection().doc(newsEditId.value).update({title,content,html,updatedAt:now})}else{await newsCollection().add({title,content,html,createdAt:now,updatedAt:now})}resetNewsEditor();newsStatus.textContent='';connectNeighborhoodNews();}catch(err){console.error(err);newsStatus.textContent='저장하지 못했습니다. 관리자 권한과 저장 용량을 확인해 주세요.'}finally{newsSaveButton.disabled=false}
 });
 
 
-window.addEventListener('popstate',()=>{selectedNewsId=new URLSearchParams(location.search).get('id');resetNewsEditor();renderNeighborhoodNews()});
+window.addEventListener('popstate',()=>{selectedNewsId=newsIdFromUrl();resetNewsEditor();renderNeighborhoodNews()});
 let database=null;let isAdmin=false;
 try {if(!firebase.apps.length)firebase.initializeApp(window.REALTYSH_FIREBASE_CONFIG);database=firebase.firestore();firebase.auth().onAuthStateChanged(async user=>{isAdmin=false;if(user&&!user.isAnonymous){try{const admin=await database.collection('admins').doc(user.uid).get();isAdmin=admin.exists}catch(e){console.warn('관리자 확인 실패',e)}}newsCreateButton.hidden=!isAdmin;renderNeighborhoodNews()});connectNeighborhoodNews()}catch(e){console.error('소식 연결 오류',e);newsList.textContent='소식을 불러오지 못했습니다. 새로고침해 주세요.'}

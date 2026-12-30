@@ -76,3 +76,8 @@ function stage() {
 }
 
 stage();
+const news = require('./news-seo');
+news.readNews().then(rows => news.build(target,rows)).catch(err => {
+  console.error(err);
+  process.exitCode=1;
+});
