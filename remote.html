@@ -178,6 +178,32 @@
       @media (prefers-reduced-motion: reduce) {
         .remote-download-btn { transition: none; }
       }
+
+      /* ---------- TELEPC Agent 다운로드 카드 (v0.1 시험판, 2026-12-31) ---------- */
+      .telepc-card { position: relative; overflow: hidden; padding: clamp(22px, 3.8vw, 38px); border: 1px solid #bfdbfe; border-radius: 18px; background: linear-gradient(160deg, #eff6ff 0%, #ffffff 58%); box-shadow: 0 16px 38px rgb(37 99 235 / 12%); }
+      .telepc-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; background: linear-gradient(90deg, #2563eb, #60a5fa); }
+      .telepc-badge { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 10px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+      .telepc-card h2 { margin: 12px 0 0; font-family: var(--serif); font-size: clamp(21px, 2.8vw, 29px); font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; color: #0f172a; }
+      .telepc-slogan { margin: 8px 0 0; color: #1d4ed8; font-size: clamp(14px, 1.7vw, 16px); font-weight: 600; }
+      .telepc-download { display: flex; align-items: center; gap: 14px; margin: 20px 0 0; padding: 16px 20px; border-radius: 12px; background: #2563eb; color: #ffffff; text-decoration: none; box-shadow: 0 10px 22px rgb(37 99 235 / 28%); transition: background 160ms ease, transform 160ms ease; }
+      .telepc-download:hover { background: #1d4ed8; transform: translateY(-1px); }
+      .telepc-download:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+      .telepc-download-icon { display: grid; place-items: center; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 10px; background: rgb(255 255 255 / 18%); font-size: 20px; }
+      .telepc-download-text { display: grid; gap: 2px; min-width: 0; }
+      .telepc-download-text strong { font-size: 16px; font-weight: 700; }
+      .telepc-download-text small { color: rgb(255 255 255 / 82%); font-size: 12px; }
+      .telepc-steps { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+      .telepc-steps li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; color: #334155; font-size: 13.5px; line-height: 1.7; }
+      .telepc-steps .num { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-size: 11px; font-weight: 700; }
+      .telepc-foot { margin: 14px 0 0; color: #64748b; font-size: 11.5px; line-height: 1.6; }
+      @media (max-width: 600px) {
+        .telepc-download { padding: 14px 16px; gap: 12px; }
+        .telepc-download-icon { width: 38px; height: 38px; font-size: 18px; }
+        .telepc-download-text strong { font-size: 15px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .telepc-download { transition: none; }
+      }
     </style>
   </head>
   <body class="remote-page">
@@ -202,6 +228,27 @@
       </section>
 
       <div class="remote-main">
+        <!-- ============================ TELEPC Agent 다운로드 (v0.1 시험판) ============================ -->
+        <section class="remote-card telepc-card" aria-labelledby="telepc-title">
+          <p class="telepc-badge">TELEPC v0.1 · 시험판</p>
+          <h2 id="telepc-title">TELEPC Agent 다운로드 (Windows 10/11 · v0.1 시험판)</h2>
+          <p class="telepc-slogan">언제 어디서나 간편한 원격제어.</p>
+
+          <a class="telepc-download" href="/TELEPCAgent.exe.txt" download="TELEPCAgent.exe">
+            <span class="telepc-download-icon" aria-hidden="true">⬇</span>
+            <span class="telepc-download-text">
+              <strong>TELEPC Agent 다운로드</strong>
+              <small>TELEPCAgent.exe · 무설치 · Windows 10/11 PC 전용</small>
+            </span>
+          </a>
+
+          <ol class="telepc-steps">
+            <li><span class="num">1</span><span>실행 후 [원격지원 시작]을 누르면 6자리 일회용 번호가 표시됩니다.</span></li>
+            <li><span class="num">2</span><span>대표님께 번호를 알려주시고 [승인]을 누르세요.</span></li>
+            <li><span class="num">3</span><span>언제든 [즉시 종료] 가능, SmartScreen 경고 시 [추가 정보]→[실행].</span></li>
+          </ol>
+        </section>
+
         <!-- ============================ 손님용 안내 ============================ -->
         <section class="remote-card remote-guest" aria-labelledby="guest-title">
           <p class="eyebrow">FOR VISITORS</p>
