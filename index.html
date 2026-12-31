@@ -567,8 +567,8 @@
 </style>
 <dialog id="hjlog" aria-label="오늘의 할 일">
 <header><strong>오늘의 할 일</strong><button type="button" aria-label="닫기">닫기</button></header>
-<small>이 브라우저에만 저장됩니다. 데이터 삭제 시 기록이 사라집니다. 고객 개인정보는 입력하지 마세요.</small>
-<form><input type="date" required aria-label="예정일"><input type="text" required maxlength="250" placeholder="업무 내용" aria-label="업무 내용"><button>추가</button></form>
+<small>관리자끼리 공유되는 비공개 업무 게시판입니다. 고객 개인정보는 입력하지 마세요.</small>
+<form><input type="date" required aria-label="예정일"><input type="text" required maxlength="250" placeholder="업무 제목" aria-label="업무 내용"><textarea style="width:100%;padding:10px;border:1px solid #ccd9de;border-radius:9px" maxlength="2000" placeholder="상세 내용 (선택)" aria-label="상세 내용"></textarea><button>등록</button></form>
 <section><button>오늘·미처리</button><button>예정</button><button>완료 이력</button><button>전체</button></section>
 <input type="search" placeholder="업무 또는 날짜 검색" aria-label="기록 검색">
 <div role="status"></div><div data-list></div>
@@ -582,40 +582,62 @@ window.addEventListener('DOMContentLoaded',()=>{
  const [date,title,search]=box.querySelectorAll('input'),tabs=[...box.querySelectorAll('section button')],list=box.querySelector('[data-list]'),status=box.querySelector('[role=status]');
  const today=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
  let key='',mode=0;
+ const notes=box.querySelector('textarea'),form=box.querySelector('form');
+ let rows=[],stop=null;
+ function reset(){if(stop)stop();stop=null;rows=[];list.replaceChildren();notes.value='';status.textContent=''}
+ box.onclose=()=>{if(!box.open)reset()};
  function sync(){
  const next=!anchor.hidden&&isAdmin&&auth?.currentUser?'hj.work.v1.'+auth.currentUser.uid:'';
- if(key!==next){box.close();list.replaceChildren();title.value=search.value=status.textContent='';key=next}
+ if(key!==next){box.close();reset();title.value=search.value=status.textContent='';key=next}
  btn.hidden=!key;
  }
  new MutationObserver(sync).observe(anchor,{attributes:true,attributeFilter:['hidden']});sync();
- function render(change){
+ const ref=id=>database.collection('naverDrafts').doc('workItem_'+id);
+ function watch(){
+ const owner=key;
+ status.textContent='불러오는 중…';
+ stop=database.collection('naverDrafts').orderBy('workCreated','desc').onSnapshot(s=>{
+ if(owner!==key||!box.open)return;
+ let legacy=[];
+ try{legacy=JSON.parse(localStorage.getItem(owner)||'[]').map(x=>({...x,local:true,notes:'이 기기에만 저장된 이전 기록'}))}catch{}
+ rows=s.docs.filter(d=>d.id.startsWith('workItem_')).map(d=>({...d.data(),id:d.id.slice(9)})).concat(legacy);render()
+ },()=>{status.textContent='업무 조회 실패 · 다시 열어 주세요.'});
+ }
+ function render(){
  sync();if(!key)return;
- try{
- const rows=JSON.parse(localStorage.getItem(key)||'[]');
- if(change){change(rows);localStorage.setItem(key,JSON.stringify(rows))}
  list.replaceChildren();
  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
- const found=rows.filter(r=>[!r.done&&r.day<=today(),!r.done&&r.day>today(),!!r.done,true][mode]&&[r.name,r.day,r.done,...r.history].join(' ').includes(search.value.trim()));
+ const found=rows.filter(r=>[!r.done&&r.day<=today(),!r.done&&r.day>today(),!!r.done,true][mode]&&[r.name,r.notes,r.day,r.done,...r.history].join(' ').includes(search.value.trim()));
  found.sort((a,b)=>mode===2?b.done.localeCompare(a.done):a.day.localeCompare(b.day));
  status.textContent=found.length?found.length+'건':'해당 업무가 없습니다.';
  for(const r of found){
  const row=document.createElement('article'),body=document.createElement('span'),meta=document.createElement('small'),toggle=document.createElement('button');
  body.textContent=r.name;meta.textContent=(r.day<today()&&!r.done?'기한 지남 · ':'')+r.day+' 예정'+(r.history.length?' · '+r.history.join(' · '):'');
+ if(r.notes){const p=document.createElement('div');p.style.cssText='white-space:pre-wrap;font-size:14px;margin:6px 0';p.textContent=r.notes;body.append(p)}
  body.append(meta);toggle.textContent=r.done?'다시 열기':'완료';
- toggle.onclick=()=>render(all=>{const x=all.find(v=>v.id===r.id);if(x&&x.done===r.done){x.done=x.done?'':today();x.history.push(today()+(x.done?' 완료':' 재개'))}});
+ toggle.onclick=async()=>{
+ toggle.disabled=true;
+ try{if(r.local){const saved=JSON.parse(localStorage.getItem(key));const x=saved.find(v=>v.id===r.id);x.done=r.done?'':today();x.history.push(today()+(x.done?' 완료':' 재개'));localStorage.setItem(key,JSON.stringify(saved));Object.assign(r,x);render();return}
+ const doc=ref(r.id);await database.runTransaction(async tx=>{
+ const old=(await tx.get(doc)).data();if(!old||old.done!==r.done)return;
+ const day=today();tx.update(doc,{done:r.done?'':day,history:[...old.history,day+(r.done?' 재개':' 완료')]})
+ })}catch{status.textContent='상태 변경 실패'}finally{toggle.disabled=false}
+ };
  row.append(body,toggle);list.append(row)
  }
- return true;
- }catch{status.textContent='기록을 읽거나 저장하지 못했습니다. 브라우저 저장 설정을 확인하세요.'}
  }
  tabs.forEach((b,i)=>b.onclick=()=>{mode=i;render()});
- btn.onclick=()=>{date.value=today();mode=0;search.value='';render();if(key)box.showModal()};
+ btn.onclick=()=>{date.value=today();mode=0;search.value='';sync();if(key){box.showModal();watch()}};
  box.querySelector('header button').onclick=()=>box.close();
  search.oninput=()=>render();
- box.querySelector('form').onsubmit=e=>{e.preventDefault();const name=title.value.trim();if(!name)return;
+ form.onsubmit=async e=>{
+ e.preventDefault();sync();const name=title.value.trim();if(!key||!name||form.querySelector('button').disabled)return;
+ const submit=form.querySelector('button');submit.disabled=true;
  mode=date.value>today()?1:0;search.value='';
- if(render(rows=>rows.unshift({id:crypto.randomUUID(),name,day:date.value,done:'',history:[]})))title.value=''};
- window.addEventListener('storage',()=>{if(box.open)render()});
+ const item={name,day:date.value,notes:notes.value.trim(),done:'',history:[],workCreated:firebase.firestore.FieldValue.serverTimestamp()};
+ try{await ref(crypto.randomUUID()).set(item);if(title.value.trim()===name&&notes.value.trim()===item.notes)title.value=notes.value=''}
+ catch{status.textContent='등록 실패 · 연결 상태를 확인하세요.'}finally{submit.disabled=false}
+ };
 });
 </script>
 </body>
