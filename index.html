@@ -553,5 +553,70 @@
   }
 })();
 </script>
+<style>
+#hjlog{width:min(480px,94vw);box-sizing:border-box;padding:22px;border:0;border-radius:20px;color:#17364a;margin:auto;max-height:88dvh;overflow:auto}
+#hjlog::backdrop{background:#102c40aa}
+#hjlog header,#hjlog section,#hjlog form,#hjlog article{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:static;padding:9px 0;background:white;color:inherit;height:auto}
+#hjlog strong,#hjlog article span,#hjlog input[type=text]{flex:1;min-width:100px;overflow-wrap:anywhere}
+#hjlog strong{font-size:21px}
+#hjlog button,#hjlog input{font:inherit;font-size:14px;padding:9px;border-radius:9px;border:1px solid #ccd9de;color:#17485b;background:white;width:auto;max-width:100%}
+#hjlog button{cursor:pointer}
+#hjlog button[aria-pressed=true],#hjlog form button{background:#00695d;color:white}
+#hjlog article{border-bottom:1px solid #dae5ea;font-size:15px}
+#hjlog small{display:block;color:#526879;font-size:12px;line-height:1.65}
+</style>
+<dialog id="hjlog" aria-label="오늘의 할 일">
+<header><strong>오늘의 할 일</strong><button type="button" aria-label="닫기">닫기</button></header>
+<small>이 브라우저에만 저장됩니다. 데이터 삭제 시 기록이 사라집니다. 고객 개인정보는 입력하지 마세요.</small>
+<form><input type="date" required aria-label="예정일"><input type="text" required maxlength="250" placeholder="업무 내용" aria-label="업무 내용"><button>추가</button></form>
+<section><button>오늘·미처리</button><button>예정</button><button>완료 이력</button><button>전체</button></section>
+<input type="search" placeholder="업무 또는 날짜 검색" aria-label="기록 검색">
+<div role="status"></div><div data-list></div>
+</dialog>
+<script>
+window.addEventListener('DOMContentLoaded',()=>{
+ const anchor=document.getElementById('inquiry-manage'), box=document.getElementById('hjlog');
+ if(!anchor)return;
+ const btn=document.createElement('button');
+ btn.type='button';btn.className=anchor.className;btn.hidden=true;btn.textContent='오늘의 할 일';anchor.before(btn);
+ const [date,title,search]=box.querySelectorAll('input'),tabs=[...box.querySelectorAll('section button')],list=box.querySelector('[data-list]'),status=box.querySelector('[role=status]');
+ const today=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
+ let key='',mode=0;
+ function sync(){
+ const next=!anchor.hidden&&isAdmin&&auth?.currentUser?'hj.work.v1.'+auth.currentUser.uid:'';
+ if(key!==next){box.close();list.replaceChildren();title.value=search.value=status.textContent='';key=next}
+ btn.hidden=!key;
+ }
+ new MutationObserver(sync).observe(anchor,{attributes:true,attributeFilter:['hidden']});sync();
+ function render(change){
+ sync();if(!key)return;
+ try{
+ const rows=JSON.parse(localStorage.getItem(key)||'[]');
+ if(change){change(rows);localStorage.setItem(key,JSON.stringify(rows))}
+ list.replaceChildren();
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
+ const found=rows.filter(r=>[!r.done&&r.day<=today(),!r.done&&r.day>today(),!!r.done,true][mode]&&[r.name,r.day,r.done,...r.history].join(' ').includes(search.value.trim()));
+ found.sort((a,b)=>mode===2?b.done.localeCompare(a.done):a.day.localeCompare(b.day));
+ status.textContent=found.length?found.length+'건':'해당 업무가 없습니다.';
+ for(const r of found){
+ const row=document.createElement('article'),body=document.createElement('span'),meta=document.createElement('small'),toggle=document.createElement('button');
+ body.textContent=r.name;meta.textContent=(r.day<today()&&!r.done?'기한 지남 · ':'')+r.day+' 예정'+(r.history.length?' · '+r.history.join(' · '):'');
+ body.append(meta);toggle.textContent=r.done?'다시 열기':'완료';
+ toggle.onclick=()=>render(all=>{const x=all.find(v=>v.id===r.id);if(x&&x.done===r.done){x.done=x.done?'':today();x.history.push(today()+(x.done?' 완료':' 재개'))}});
+ row.append(body,toggle);list.append(row)
+ }
+ return true;
+ }catch{status.textContent='기록을 읽거나 저장하지 못했습니다. 브라우저 저장 설정을 확인하세요.'}
+ }
+ tabs.forEach((b,i)=>b.onclick=()=>{mode=i;render()});
+ btn.onclick=()=>{date.value=today();mode=0;search.value='';render();if(key)box.showModal()};
+ box.querySelector('header button').onclick=()=>box.close();
+ search.oninput=()=>render();
+ box.querySelector('form').onsubmit=e=>{e.preventDefault();const name=title.value.trim();if(!name)return;
+ mode=date.value>today()?1:0;search.value='';
+ if(render(rows=>rows.unshift({id:crypto.randomUUID(),name,day:date.value,done:'',history:[]})))title.value=''};
+ window.addEventListener('storage',()=>{if(box.open)render()});
+});
+</script>
 </body>
 </html>
