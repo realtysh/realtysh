@@ -72,16 +72,13 @@ function stage() {
   fs.mkdirSync(target);
   fs.mkdirSync(path.join(target, "posts"));
   for (const name of names) fs.copyFileSync(path.join(root, name), path.join(target, name), fs.constants.COPYFILE_EXCL);
-  // Keep the development page intact. Publish only the approved RustDesk support flow.
-  const customerPage = path.join(target, "remote.html");
-  const html = fs.readFileSync(customerPage, "utf8")
-    .replace(/<!-- =+ TELEPC Agent [^>]*-->\s*<section class="remote-card telepc-card"[^>]*>[\s\S]*?<\/section>/i, "");
-  if (/telepc/i.test(html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")) ||
-      !html.includes('href="https://github.com/rustdesk/rustdesk/releases/latest"') ||
+  // Only the customer program is linked. Never publish binaries from the Hosting root.
+  const html = fs.readFileSync(path.join(target, "remote.html"), "utf8");
+  if (!html.includes('href="https://github.com/realtysh/realtysh/raw/ef9455a6f8fd017033ca7f3df112cadc261d8795/downloads/TELEPCAgent.exe"') ||
+      /rustdesk|\.exe\.txt/i.test(html) ||
       names.some(name => /telepc/i.test(name))) {
-    throw new Error("Unexpected remote support release. Check the approved public downloads.");
+    throw new Error("Check the TELEPC customer download and the public Hosting allowlist.");
   }
-  fs.writeFileSync(customerPage, html);
   console.log("Prepared " + names.length + " allowlisted Hosting files.");
 }
 
