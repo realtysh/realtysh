@@ -37,8 +37,7 @@ const rootFiles = [
   "rss.xml",
   "naver67821871de9a89c332917067e316e832.html",
   "google406b1ef14534d6cc.html",
-  "remote.html",
-  "TELEPCAgent.exe.txt"
+  "remote.html"
 ];
 
 function directoryAt(name, create = false) {
@@ -73,6 +72,16 @@ function stage() {
   fs.mkdirSync(target);
   fs.mkdirSync(path.join(target, "posts"));
   for (const name of names) fs.copyFileSync(path.join(root, name), path.join(target, name), fs.constants.COPYFILE_EXCL);
+  // Keep the development page intact. Publish only the approved RustDesk support flow.
+  const customerPage = path.join(target, "remote.html");
+  const html = fs.readFileSync(customerPage, "utf8")
+    .replace(/<!-- =+ TELEPC Agent [^>]*-->\s*<section class="remote-card telepc-card"[^>]*>[\s\S]*?<\/section>/i, "");
+  if (/telepc/i.test(html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")) ||
+      !html.includes('href="https://github.com/rustdesk/rustdesk/releases/latest"') ||
+      names.some(name => /telepc/i.test(name))) {
+    throw new Error("Unexpected remote support release. Check the approved public downloads.");
+  }
+  fs.writeFileSync(customerPage, html);
   console.log("Prepared " + names.length + " allowlisted Hosting files.");
 }
 
