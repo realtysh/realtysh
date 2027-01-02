@@ -74,7 +74,7 @@ function stage() {
   for (const name of names) fs.copyFileSync(path.join(root, name), path.join(target, name), fs.constants.COPYFILE_EXCL);
   // Only the customer program is linked. Never publish binaries from the Hosting root.
   const html = fs.readFileSync(path.join(target, "remote.html"), "utf8");
-  if (!html.includes('href="https://github.com/realtysh/realtysh/raw/ef9455a6f8fd017033ca7f3df112cadc261d8795/downloads/TELEPCAgent.exe"') ||
+  if (!html.includes('href="https://github.com/realtysh/realtysh/raw/d7038e9a21f59bc79e95e65cb235bbd2d773e00b/downloads/TELEPCAgent_v0.4.exe"') ||
       /rustdesk|\.exe\.txt/i.test(html) ||
       names.some(name => /telepc/i.test(name))) {
     throw new Error("Check the TELEPC customer download and the public Hosting allowlist.");
